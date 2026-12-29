@@ -85,12 +85,12 @@ export const MOVES: Record<MoveId, MoveDef> = {
     id: 'raise_price',
     name: 'Raise price 20%',
     cost: 'Free',
-    effect: 'ARPU x 1.2 for everyone. Churn +3 points next month, fewer new signups',
+    effect: 'ARPU x 1.2 for everyone. Churn +3 points for the next 2 months, fewer new signups',
     lesson: 'Pricing is the cheapest growth lever',
     eligible: () => true,
     apply: (s) => {
       s.arpu = Math.round(s.arpu * M.priceUp * 100) / 100;
-      addEffect(s, 'churnAdd', M.priceUpChurnPoints, s.month + 1, 1, 'Price rise');
+      addEffect(s, 'churnAdd', M.priceUpChurnPoints, s.month + 1, M.priceUpChurnMonths, 'Price rise');
       s.log.push(`Price up to ${usd(s.arpu)} per customer per month`);
     },
   },
@@ -159,8 +159,8 @@ export const MOVES: Record<MoveId, MoveDef> = {
   partnership: {
     id: 'partnership',
     name: 'Integration partnership',
-    cost: '$15k one-off',
-    effect: 'Organic +1.5 customers per month, permanent',
+    cost: '$20k one-off',
+    effect: 'Organic +1.2 customers per month, permanent',
     lesson: 'Distribution',
     eligible: (s) => s.partnerships < M.maxPartnerships,
     apply: (s) => {

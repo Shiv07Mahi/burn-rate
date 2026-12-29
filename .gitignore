@@ -6,3 +6,8 @@ dist
 sim/out
 test-results
 playwright-report
+
+# compiled output that must never sit next to sources
+src/**/*.js
+server/**/*.js
+api/**/*.js

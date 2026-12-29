@@ -55,16 +55,16 @@ Latest run, 10,000 seeds per bot (`burnrate-2027-01-01` onwards):
 
 | Bot | Alive at the end | Reached month 36 | Sold early | Zombie | Median month of death | 90th percentile payout | Raised Seed |
 |---|---|---|---|---|---|---|---|
-| Random | 12.0% | 9.3% | 2.6% | 0.0% | 12 | $0k | 20.7% |
+| Random | 9.6% | 7.4% | 2.2% | 0.0% | 12 | $0k | 18.1% |
 | Do nothing | 0.1% | 0.1% | 0.0% | 0.0% | 19 | $0k | 0.0% |
-| Growth at all costs | 5.4% | 0.2% | 5.2% | 0.0% | 8 | $0k | 35.5% |
+| Growth at all costs | 4.8% | 0.1% | 4.7% | 0.0% | 7 | $0k | 32.1% |
 | Frugal | 96.2% | 96.2% | 0.0% | 85.6% | 32 | $359k | 0.0% |
-| Balanced | 54.1% | 41.2% | 12.8% | 0.1% | 23 | $8.5M | 49.3% |
-| Greedy lookahead | 80.4% | 55.6% | 24.8% | 0.1% | 27 | $26.6M | 65.3% |
+| Balanced | 43.9% | 34.5% | 9.4% | 0.1% | 22 | $5.9M | 41.3% |
+| Greedy lookahead | 74.3% | 52.2% | 22.1% | 0.3% | 27 | $23.6M | 60.2% |
 
-The headline stat: **of 10,000 random founders, 9.3% made it to month 36** (another 2.6% sold the company earlier).
+The headline stat: **of 10,000 random founders, 7.4% made it to month 36** (another 2.2% sold the company earlier).
 
-Against the spec's balance targets: the random bot (12.0% alive) and the balanced bot (54.1%) land inside their ranges. Frugal play survives as a zombie, as intended, but at 96% it is above the 70% cap. Greedy lookahead is at 80.4%, also above the cap, so a strong line exists for a player who models six months ahead. Growth at all costs dies too often to have the best 90th percentile payout. Series A and B are rare for every bot.
+Against the spec's balance targets: the random bot (9.6% alive) and the balanced bot (43.9%) land inside their ranges. Frugal play survives mostly as a zombie, as intended, but at 96% it is above the 70% cap. Greedy lookahead is at 74.3%, also above the cap, so a strong line exists for a player who models six months ahead. Growth at all costs dies too often to have the best 90th percentile payout. Series A and B are rare for every bot.
 
 ## Run it locally
 
@@ -105,7 +105,9 @@ The game follows the "Burn Rate: game spec" document. These changes came out of 
 
 - Balance: organic base growth 3 → 2 customers a month, base CAC $1,200 → $1,400, event chance 35% → 45%, Seed gate MRR $10k → $15k and G 1.2 → 1.25, lower VC interest. With these, the do-nothing default company dies in month 24 instead of 29. Month 1 numbers are unchanged: $5,000 MRR, $27,250 net burn, 18.3 months runway.
 - Price now also changes how many leads convert (a lookup table). A 20% price cut gives x 1.3 new customers. Without this, raising prices was free money and every bot spammed it.
-- Integration partnership costs $15k for +1.5 organic customers a month (was $8k for +2). Customer success cuts churn by 15% (was 20%). Both were picked almost every time they were offered.
+- Integration partnership costs $20k for +1.2 organic customers a month (was $8k for +2). Customer success cuts churn by 15% (was 20%). Both were picked almost every time they were offered.
+- A 20% price rise adds 3 points of churn for 2 months (was 1).
+- The end-of-game valuation uses 3-month averages of MRR, so a price rise in month 36 cannot pump the score before its churn lands.
 - Unpaid founders cost 1 extra quality point a month (burnout).
 - Co-founder buyout costs $30k and 8 quality, and removes one founder salary for good. The spec's "+10 points of stake" did not fit a model where the player already holds the whole founder block.
 - A delayed compliance rule ends when you pay a fine.
