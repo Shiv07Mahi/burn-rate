@@ -53,7 +53,18 @@ Six bots play the daily-style seeds: random, do nothing, growth at all costs, fr
 
 Latest run, 10,000 seeds per bot (`burnrate-2027-01-01` onwards):
 
-SIM_TABLE
+| Bot | Alive at the end | Reached month 36 | Sold early | Zombie | Median month of death | 90th percentile payout | Raised Seed |
+|---|---|---|---|---|---|---|---|
+| Random | 12.0% | 9.3% | 2.6% | 0.0% | 12 | $0k | 20.7% |
+| Do nothing | 0.1% | 0.1% | 0.0% | 0.0% | 19 | $0k | 0.0% |
+| Growth at all costs | 5.4% | 0.2% | 5.2% | 0.0% | 8 | $0k | 35.5% |
+| Frugal | 96.2% | 96.2% | 0.0% | 85.6% | 32 | $359k | 0.0% |
+| Balanced | 54.1% | 41.2% | 12.8% | 0.1% | 23 | $8.5M | 49.3% |
+| Greedy lookahead | 80.4% | 55.6% | 24.8% | 0.1% | 27 | $26.6M | 65.3% |
+
+The headline stat: **of 10,000 random founders, 9.3% made it to month 36** (another 2.6% sold the company earlier).
+
+Against the spec's balance targets: the random bot (12.0% alive) and the balanced bot (54.1%) land inside their ranges. Frugal play survives as a zombie, as intended, but at 96% it is above the 70% cap. Greedy lookahead is at 80.4%, also above the cap, so a strong line exists for a player who models six months ahead. Growth at all costs dies too often to have the best 90th percentile payout. Series A and B are rare for every bot.
 
 ## Run it locally
 
