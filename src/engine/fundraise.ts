@@ -21,8 +21,17 @@ export interface Factors {
   runway: number;
 }
 
-export function factors(s: GameState, withDesperation: boolean): Factors {
-  const G = growthRatio(s);
+/** Valuation inputs. With trailing set (used for the end-of-game valuation),
+ * ARR and G use 3-month averages of recorded MRR, so a price hike in the
+ * last month cannot pump the score before its churn lands. */
+export function factors(s: GameState, withDesperation: boolean, trailing = false): Factors {
+  const h = s.history;
+  const avg = (from: number, to: number) => {
+    const xs = h.slice(Math.max(0, from), Math.max(0, to));
+    return xs.length ? xs.reduce((t, r) => t + r.mrr, 0) / xs.length : mrrOf(s);
+  };
+  const useTrailing = trailing && h.length >= 6;
+  const G = useTrailing ? avg(h.length - 3, h.length) / Math.max(1, avg(h.length - 6, h.length - 3)) : growthRatio(s);
   const bm = burnMultiple(s);
   const gm = grossMarginNow(s, s.month);
   const proj = monthMath(s, 0);
@@ -30,7 +39,7 @@ export function factors(s: GameState, withDesperation: boolean): Factors {
   let fSignal = 1;
   for (let i = 0; i < s.failedRaises; i++) fSignal *= F.failedSignal;
   return {
-    arr: mrrOf(s) * 12,
+    arr: (useTrailing ? avg(h.length - 3, h.length) : mrrOf(s)) * 12,
     G,
     burnMultiple: bm,
     grossMargin: gm,

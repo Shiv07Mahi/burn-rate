@@ -21,7 +21,7 @@ function hire(s: GameState, role: Role, salary: number, fee: number) {
   const d = product(s, 'hireDiscount', s.month);
   s.hires.push({ role, hiredMonth: s.month, salary: Math.round(salary * d) });
   s.oneOffs += Math.round(fee * d);
-  s.log.push(`Hired a ${role === 'rep' ? 'sales rep' : role}: ${usd(fee * d)} fee, ${usd(salary * d)} per month`);
+  s.log.push(`Hired ${role === 'rep' ? 'a sales rep' : role === 'engineer' ? 'an engineer' : 'a marketer'}: ${usd(fee * d)} fee, ${usd(salary * d)} per month`);
 }
 
 const lastHire = (s: GameState) => s.hires[s.hires.length - 1];
@@ -194,7 +194,7 @@ export const MOVES: Record<MoveId, MoveDef> = {
       s.hires.pop();
       s.oneOffs += h.salary;
       if (h.role === 'marketer') s.cacBase = s.cacBase / M.marketerCacMult;
-      s.log.push(`Laid off a ${h.role === 'rep' ? 'sales rep' : h.role}: ${usd(h.salary)} severance`);
+      s.log.push(`Laid off ${h.role === 'rep' ? 'a sales rep' : h.role === 'engineer' ? 'an engineer' : 'a marketer'}: ${usd(h.salary)} severance`);
     },
   },
   venture_debt: {

@@ -1,0 +1,42 @@
+// @vitest-environment jsdom
+import { describe, expect, it, beforeAll } from 'vitest';
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { App } from '../src/ui/App';
+
+beforeAll(() => {
+  // jsdom lacks these browser APIs.
+  globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} } as never;
+  window.scrollTo = () => {};
+  globalThis.fetch = (async () => new Response(JSON.stringify({ error: 'offline' }), { status: 503 })) as typeof fetch;
+});
+
+describe('UI smoke test', () => {
+  it('plays a practice game from the home screen to the end screen', async () => {
+    render(<App />);
+    fireEvent.click(screen.getByTestId('play-practice'));
+    await screen.findByTestId('end-month', {}, { timeout: 10_000 });
+    for (let guard = 0; guard < 400; guard++) {
+      if (screen.queryByTestId('end-screen')) break;
+      const click = (id: string) => {
+        const el = screen.queryByTestId(id);
+        if (el) {
+          fireEvent.click(el);
+          return true;
+        }
+        return false;
+      };
+      if (click('continue')) continue;
+      if (click('sheet-sign') || click('sheet-continue')) continue;
+      if (click('event-A') || click('event-ok')) continue;
+      // Pick the first offered move, then end the month.
+      const cards = screen.queryAllByRole('button', { pressed: false }).filter((b) => b.getAttribute('data-testid')?.startsWith('move-'));
+      if (cards[0] && screen.queryAllByRole('button', { pressed: true }).filter((b) => b.getAttribute('data-testid')?.startsWith('move-')).length === 0) fireEvent.click(cards[0]);
+      await act(async () => {
+        fireEvent.click(screen.getByTestId('end-month'));
+      });
+    }
+    await screen.findByTestId('end-screen');
+    expect(screen.getByTestId('outcome').textContent).toMatch(/Out of cash|Acquired|Zombie|Survived/);
+    expect(screen.getByTestId('share-text').textContent).toContain('Burn Rate');
+  }, 60_000);
+});

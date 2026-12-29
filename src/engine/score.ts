@@ -16,10 +16,10 @@ export interface Result {
   rankScore: number;
 }
 
-/** End-of-game valuation: Series A pricing on the final 3 months, with no
- * floor and no desperation factor. */
+/** End-of-game valuation: Series A pricing on the final 3 months (trailing
+ * averages), with no floor and no desperation factor. */
 export function endValuation(s: GameState): number {
-  return preMoney(s, PARAMS.scoring.endStage, factors(s, false), false);
+  return preMoney(s, PARAMS.scoring.endStage, factors(s, false, true), false);
 }
 
 export function finalize(s: GameState): Result {
