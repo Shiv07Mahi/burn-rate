@@ -77,6 +77,7 @@ export function App() {
   const progress = useProgress();
   const account = useAccount();
   const [accountOpen, setAccountOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   // The 5-step tutorial shows once, on the first page load.
   const [tutorial, setTutorial] = useState(() => !wasBriefed());
 
@@ -182,7 +183,17 @@ export function App() {
             <SpriteIcon sprite={FLAME[0]} scale={3} />
             <span className="display text-xl tracking-wide">BURN<span className="text-fire">RATE</span></span>
           </button>
-          <div className="flex flex-wrap items-center gap-1 sm:gap-2">
+          <div className="flex items-center gap-2 md:hidden">
+            <button onClick={toggleMusic} aria-pressed={progress.music} aria-label={progress.music ? 'Music on' : 'Music off'} title="Music"
+              className={`pix grid h-10 w-10 place-items-center bg-panel2 text-sm ${progress.music ? 'text-accent' : 'text-dim'}`}>
+              ♫
+            </button>
+            <button onClick={() => setMenuOpen((o) => !o)} aria-expanded={menuOpen} aria-controls="phone-menu" data-testid="menu-open"
+              className="pix h-10 bg-panel2 px-3 text-[11px] uppercase text-fg">
+              {menuOpen ? '✕ Close' : '☰ Menu'}
+            </button>
+          </div>
+          <div className="hidden flex-wrap items-center gap-1 sm:gap-2 md:flex">
             <NavLink onClick={() => (live ? go('play') : go('home'))} active={route === 'play'}>{live ? 'Resume' : 'Play'}</NavLink>
             <NavLink onClick={() => go('history')} active={route === 'history'}>History</NavLink>
             <NavLink onClick={() => go('engine')} active={route === 'engine'}>Engine</NavLink>
@@ -208,6 +219,40 @@ export function App() {
             </button>
           </div>
         </nav>
+        {menuOpen && (
+          <div id="phone-menu" className="border-t-2 border-line bg-ink px-4 pb-4 pt-2 md:hidden">
+            <div className="grid grid-cols-2 gap-2">
+              {([
+                [live ? 'Resume' : 'Play', () => (live ? go('play') : go('home')), route === 'play' || route === 'home'],
+                ['History', () => go('history'), route === 'history'],
+                ['Understand the game', () => go('guide'), route === 'guide'],
+                ['Mechanics', () => go('mechanics'), route === 'mechanics'],
+                ['Engine', () => go('engine'), route === 'engine'],
+                ['About', () => go('about'), route === 'about'],
+              ] as Array<[string, () => void, boolean]>).map(([label, f, on]) => (
+                <button key={label} onClick={() => { f(); setMenuOpen(false); }} aria-current={on ? 'page' : undefined}
+                  className={`pix min-h-11 bg-panel2 px-3 py-2 text-left text-[11px] uppercase ${on ? 'text-accent' : 'text-fg'}`}>
+                  {label}
+                </button>
+              ))}
+            </div>
+            <div className="mt-3 grid grid-cols-[1fr_auto_auto] gap-2">
+              <label className="sr-only" htmlFor="theme-m">Theme</label>
+              <select id="theme-m" value={progress.theme} onChange={(e) => setTheme(e.target.value as Theme)} title="Theme"
+                className="pix min-h-11 bg-panel2 px-3 text-[11px] uppercase text-fg">
+                {THEMES.map((t) => <option key={t} value={t}>Theme: {THEME_INFO[t].name}</option>)}
+              </select>
+              <button onClick={() => setSound(!sound)} aria-pressed={sound} aria-label={sound ? 'Sound effects on' : 'Sound effects off'}
+                className={`pix min-h-11 bg-panel2 px-3 text-[11px] uppercase ${sound ? 'text-accent' : 'text-dim'}`}>
+                ♪ {sound ? 'On' : 'Off'}
+              </button>
+              <button onClick={() => { setAccountOpen(true); setMenuOpen(false); }}
+                className="pix min-h-11 bg-panel2 px-3 text-[11px] uppercase text-fg">
+                {account ? account.username : 'Sign in'}
+              </button>
+            </div>
+          </div>
+        )}
       </header>
       <main id="main" className="mx-auto max-w-6xl px-4 py-6">
         <Suspense fallback={<p className="pix text-sm text-dim">Loading…</p>}>

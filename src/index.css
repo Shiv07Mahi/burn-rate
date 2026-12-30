@@ -235,3 +235,16 @@ html[data-theme="terminal"] h1.display::after { content: "_"; animation: blink 1
 /* Hero text: a hard pixel shadow */
 .hero-title { text-shadow: 4px 4px 0 #0b0d1a; }
 .hero-sub { text-shadow: 2px 2px 0 #0b0d1a; }
+
+
+/* ---------- Phones ---------- */
+html, body { overflow-x: clip; }
+button, select, a { touch-action: manipulation; }
+@media (max-width: 640px) {
+  /* Tooltips show as a card above the bottom bar instead of spilling off the screen. */
+  .tip > .tip-body {
+    position: fixed; left: 12px; right: 12px; top: auto; bottom: 96px;
+    width: auto; max-width: none; z-index: 60; font-size: 13px;
+  }
+  .btn { min-height: 44px; }
+}

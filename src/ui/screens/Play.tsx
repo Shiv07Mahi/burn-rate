@@ -211,7 +211,7 @@ function Dashboard({ s, run, turn, picks, toggle, onEnd, onQuit, onHelp, onBrief
   const statuses = statusChips(s);
 
   return (
-    <div className="grid gap-5">
+    <div className="grid gap-5 pb-24 lg:pb-0">
       <Frame>
         <div className="grid gap-5 lg:grid-cols-[1fr_1.3fr_1.4fr] lg:items-end">
           <div className="min-w-0">
@@ -267,7 +267,7 @@ function Dashboard({ s, run, turn, picks, toggle, onEnd, onQuit, onHelp, onBrief
           )}
         </div>
 
-        <Frame title="Your move · pick up to 2" right={<button onClick={onHelp} className="pix text-[10px] uppercase text-cyan hover:underline" data-testid="open-glossary">What do these words mean?</button>}>
+        <Frame className="order-first lg:order-none" title="Your move · pick up to 2" right={<button onClick={onHelp} className="pix text-[10px] uppercase text-cyan hover:underline" data-testid="open-glossary">What do these words mean?</button>}>
           <div className="grid gap-3 sm:grid-cols-2">
             {turn.offers.map((m, i) => (
               <MoveCard key={m} s={s} id={m} index={i} picked={picks.includes(m)} others={picks.filter((x) => x !== m)} onToggle={() => toggle(m)} explain={MODES[s.config.mode].explain} />
@@ -281,6 +281,18 @@ function Dashboard({ s, run, turn, picks, toggle, onEnd, onQuit, onHelp, onBrief
             <Button onClick={onEnd} testId="end-month" kind="fire">End month {s.month} ▸</Button>
           </div>
         </Frame>
+      </div>
+
+      <div className="phone-bar fixed inset-x-0 bottom-0 z-30 border-t-4 border-line bg-ink/95 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur lg:hidden">
+        <div className="mx-auto flex max-w-xl items-center justify-between gap-3">
+          <div className="min-w-0">
+            <div className="pix text-[10px] uppercase text-dim">Runway · {picks.length} of 2 picked</div>
+            <div className={`num text-lg ${withPicks.runway < 6 ? 'text-danger' : withPicks.runway < 12 ? 'text-warn' : 'text-accent'}`}>
+              {Number.isFinite(withPicks.runway) ? `${months(withPicks.runway)} months` : 'Profitable'}
+            </div>
+          </div>
+          <Button onClick={onEnd} testId="end-month-bar" kind="fire" className="shrink-0">End month {s.month} ▸</Button>
+        </div>
       </div>
 
       <details className="frame group p-4" open={typeof window !== 'undefined' && window.innerWidth >= 1024}>

@@ -4,6 +4,7 @@ import { totalShares } from '../../engine';
 export function CapTable({ cap, highlight }: { cap: Holder[]; highlight?: string }) {
   const total = totalShares(cap);
   return (
+    <div className="overflow-x-auto">
     <table className="w-full text-sm">
       <thead>
         <tr className="text-left text-[11px] uppercase tracking-wider text-dim">
@@ -22,5 +23,6 @@ export function CapTable({ cap, highlight }: { cap: Holder[]; highlight?: string
         ))}
       </tbody>
     </table>
+    </div>
   );
 }

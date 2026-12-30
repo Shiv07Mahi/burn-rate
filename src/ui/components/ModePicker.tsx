@@ -28,7 +28,7 @@ export function ModePicker({ onStart }: { onStart: (kind: StartKind, config: Gam
           <button key={m} role="radio" aria-checked={mode === m} disabled={locked(m)} onClick={() => setMode(m)} data-testid={`mode-${m}`}
             className={`frame p-2 text-left text-sm ${mode === m ? 'frame-hot bg-panel2' : 'hover:bg-panel2'} ${locked(m) ? 'opacity-60' : ''}`}>
             <div className="pix text-[10px] uppercase text-dim">{MODES[m].name}</div>
-            <div className="display text-lg leading-tight">{locked(m) ? '🔒 ' : ''}{MODES[m].title}</div>
+            <div className="display text-base leading-tight sm:text-lg">{locked(m) ? '🔒 ' : ''}{MODES[m].title}</div>
           </button>
         ))}
       </div>
