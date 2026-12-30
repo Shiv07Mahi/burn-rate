@@ -4,6 +4,7 @@
 import { Ratelimit } from '@upstash/ratelimit';
 import { Redis } from '@upstash/redis';
 import type { KV } from './auth';
+import type { FeedbackStore } from './feedback';
 
 let cached: KV | null = null;
 
@@ -44,4 +45,28 @@ export function upstashStore(): KV {
     },
   };
   return cached;
+}
+
+let cachedFeedback: FeedbackStore | null = null;
+const FEEDBACK_KEY = 'burnrate:feedback';
+
+export function upstashFeedback(): FeedbackStore {
+  if (cachedFeedback) return cachedFeedback;
+  const url = process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL;
+  const token = process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN;
+  if (!url || !token) throw new Error('Redis is not configured');
+  const redis = new Redis({ url, token, automaticDeserialization: false });
+  const kv = upstashStore();
+  cachedFeedback = {
+    async push(value, cap) {
+      await redis.lpush(FEEDBACK_KEY, value);
+      await redis.ltrim(FEEDBACK_KEY, 0, cap - 1);
+    },
+    async list(count) {
+      const rows = await redis.lrange(FEEDBACK_KEY, 0, count - 1);
+      return rows.map((r) => (typeof r === 'string' ? r : JSON.stringify(r)));
+    },
+    allow: (bucket, limit, windowSeconds) => kv.allow(bucket, limit, windowSeconds),
+  };
+  return cachedFeedback;
 }

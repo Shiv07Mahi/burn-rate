@@ -93,6 +93,12 @@ Players can make an account with a username and password to keep their history, 
 - Sign-ups are limited to 5 per IP address per hour, and sign-ins to 20 per IP and 10 per account per 15 minutes.
 - Progress merges so it only grows: unlocks and badges are kept, best scores only go up.
 
+## Feedback
+
+Players can report a bug or leave a review from **Feedback** in the menu, or from the footer. Each message is stored in the same Upstash Redis, newest first, capped at 2,000. A message keeps its type, text, optional star rating, optional contact, and the page, mode, month and theme the player was on. There is a hidden field for bots, a limit of 5 messages per person per hour, and 300 per day overall.
+
+To read them, add an environment variable called `FEEDBACK_ADMIN_KEY` in Vercel (16 characters or more), redeploy, then open `/#/inbox` on the site and enter that key. The key is only held in that tab's memory.
+
 ## Simulation harness
 
 ```bash

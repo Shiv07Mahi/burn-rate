@@ -1,5 +1,6 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { DEFAULT_CONFIG, dailySeed, isConfig, isoWeek, playGame, weeklyConfig, weeklySeed, type Decision, type GameConfig } from '../engine';
+import { FeedbackModal } from './components/Feedback';
 import { AccountModal } from './components/Account';
 import { Briefing, markBriefed, wasBriefed } from './components/Learn';
 import type { StartKind } from './components/ModePicker';
@@ -32,10 +33,11 @@ const AboutScreen = lazy(load(() => import('./screens/About').then((m) => ({ def
 const HistoryScreen = lazy(load(() => import('./screens/History').then((m) => ({ default: m.HistoryScreen }))));
 const MechanicsScreen = lazy(load(() => import('./screens/Mechanics').then((m) => ({ default: m.MechanicsScreen }))));
 const GuideScreen = lazy(load(() => import('./screens/Guide').then((m) => ({ default: m.GuideScreen }))));
+const InboxScreen = lazy(load(() => import('./screens/Inbox').then((m) => ({ default: m.InboxScreen }))));
 const ExpertScreen = lazy(load(() => import('./screens/Expert').then((m) => ({ default: m.ExpertScreen }))));
 
-export type Route = 'home' | 'play' | 'history' | 'engine' | 'mechanics' | 'guide' | 'about' | 'expert';
-const ROUTES: Route[] = ['play', 'history', 'engine', 'mechanics', 'guide', 'about', 'expert'];
+export type Route = 'home' | 'play' | 'history' | 'engine' | 'mechanics' | 'guide' | 'about' | 'expert' | 'inbox';
+const ROUTES: Route[] = ['play', 'history', 'engine', 'mechanics', 'guide', 'about', 'expert', 'inbox'];
 
 /** A challenge from a friend: the same company, and a score to beat. */
 export interface ChallengeLink {
@@ -78,6 +80,7 @@ export function App() {
   const account = useAccount();
   const [accountOpen, setAccountOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
   // The 5-step tutorial shows once, on the first page load.
   const [tutorial, setTutorial] = useState(() => !wasBriefed());
 
@@ -111,7 +114,7 @@ export function App() {
   useEffect(() => {
     const titles: Record<Route, string> = {
       home: 'Burn Rate', play: 'Burn Rate · Play', history: 'Burn Rate · Your history', engine: 'Burn Rate · The engine',
-      mechanics: 'Burn Rate · Mechanics', guide: 'Burn Rate · Understand the game', about: 'Burn Rate · About', expert: 'Burn Rate · Watch the expert',
+      mechanics: 'Burn Rate · Mechanics', guide: 'Burn Rate · Understand the game', about: 'Burn Rate · About', expert: 'Burn Rate · Watch the expert', inbox: 'Burn Rate · Feedback inbox',
     };
     document.title = titles[route];
   }, [route]);
@@ -198,6 +201,7 @@ export function App() {
             <NavLink onClick={() => go('history')} active={route === 'history'}>History</NavLink>
             <NavLink onClick={() => go('engine')} active={route === 'engine'}>Engine</NavLink>
             <NavLink onClick={() => go('mechanics')} active={route === 'mechanics'} testId="nav-mechanics">Mechanics</NavLink>
+            <NavLink onClick={() => setFeedbackOpen(true)} testId="nav-feedback">Feedback</NavLink>
             <NavLink onClick={() => go('guide')} active={route === 'guide'} testId="nav-guide">Understand the game</NavLink>
             <NavLink onClick={() => go('about')} active={route === 'about'}>About</NavLink>
             <label className="sr-only" htmlFor="theme">Theme</label>
@@ -227,6 +231,7 @@ export function App() {
                 ['History', () => go('history'), route === 'history'],
                 ['Understand the game', () => go('guide'), route === 'guide'],
                 ['Mechanics', () => go('mechanics'), route === 'mechanics'],
+                ['Feedback', () => setFeedbackOpen(true), false],
                 ['Engine', () => go('engine'), route === 'engine'],
                 ['About', () => go('about'), route === 'about'],
               ] as Array<[string, () => void, boolean]>).map(([label, f, on]) => (
@@ -264,11 +269,16 @@ export function App() {
           {route === 'guide' && <GuideScreen onPlay={() => go('home')} />}
           {route === 'about' && <AboutScreen onPlay={() => go('home')} />}
           {route === 'expert' && <ExpertScreen onPlay={() => go('home')} />}
+          {route === 'inbox' && <InboxScreen />}
         </Suspense>
       </main>
       {tutorial && <Briefing onDone={() => { markBriefed(); setTutorial(false); }} />}
       {accountOpen && <AccountModal onClose={() => setAccountOpen(false)} />}
-      <Footer go={go} />
+      {feedbackOpen && (
+        <FeedbackModal onClose={() => setFeedbackOpen(false)}
+          ctx={{ page: route, theme: progress.theme, mode: route === 'play' && run ? (run.config ?? DEFAULT_CONFIG).mode : undefined, month: route === 'play' && run ? run.decisions.length + 1 : undefined }} />
+      )}
+      <Footer go={go} onFeedback={() => setFeedbackOpen(true)} />
     </div>
   );
 }
@@ -282,7 +292,7 @@ function NavLink({ children, onClick, active, className = '', testId }: { childr
   );
 }
 
-function Footer({ go }: { go: (r: Route) => void }) {
+function Footer({ go, onFeedback }: { go: (r: Route) => void; onFeedback: () => void }) {
   return (
     <footer className="mt-12 border-t-4 border-line">
       <div className="mx-auto grid max-w-6xl gap-8 px-4 py-10 sm:grid-cols-[2fr_1fr_1fr]">
@@ -298,6 +308,7 @@ function Footer({ go }: { go: (r: Route) => void }) {
             <li><button className="hover:text-accent" onClick={() => go('expert')}>Watch the expert</button></li>
             <li><button className="hover:text-accent" onClick={() => go('guide')}>Understand the game</button></li>
             <li><button className="hover:text-accent" onClick={() => go('mechanics')}>Every mechanic</button></li>
+            <li><button className="hover:text-accent" onClick={onFeedback}>Report a bug or leave a review</button></li>
             <li><button className="hover:text-accent" onClick={() => go('engine')}>How the engine works</button></li>
           </ul>
         </div>
