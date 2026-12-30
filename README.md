@@ -70,7 +70,7 @@ Latest run, 10,000 seeds per bot (`burnrate-2027-01-01` onwards):
 
 The headline stat: **of 10,000 random founders, 9.4% made it to month 36** (another 2.5% sold the company earlier).
 
-Against the spec's balance targets: the random bot (11.8% alive) and the balanced bot (42.4%) land inside their ranges. Frugal play survives mostly as a zombie, as intended, but at 97% it is above the 70% cap. Greedy lookahead is at 76.1%, also above the cap, so a strong line exists for a player who models six months ahead. Growth at all costs dies too often to have the best 90th percentile payout. Series A and B are rare for every bot.
+Against the spec's balance targets: the random bot (11.9% alive) and the balanced bot (42.4%) land inside their ranges. Frugal play survives mostly as a zombie, as intended, but at 97% it is above the 70% cap. Greedy lookahead is at 76.1%, also above the cap, so a strong line exists for a player who models six months ahead. Growth at all costs dies too often to have the best 90th percentile payout. Series A and B are rare for every bot.
 
 ## Run it locally
 
