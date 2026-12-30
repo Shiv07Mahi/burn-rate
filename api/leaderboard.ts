@@ -1,6 +1,7 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { HttpError, leaderboard } from '../server/leaderboard';
 import { redisConfigured, upstashStore } from '../server/upstash';
+import { authConfigured, bearer, verifyToken } from '../server/auth';
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'GET') {
@@ -9,8 +10,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
   if (!redisConfigured()) return res.status(503).json({ error: 'The leaderboard is not set up yet.' });
   try {
-    const result = await leaderboard(upstashStore(), req.query.date, req.query.device);
-    res.setHeader('cache-control', 'public, s-maxage=10, stale-while-revalidate=30');
+    const user = authConfigured() ? verifyToken(bearer(req.headers.authorization), process.env.AUTH_SECRET as string) : null;
+    const result = await leaderboard(upstashStore(), req.query.date, req.query.device, req.query.mode, user ?? undefined);
+    res.setHeader('cache-control', 'private, max-age=10');
     return res.status(200).json(result);
   } catch (e) {
     if (e instanceof HttpError) return res.status(e.status).json({ error: e.message });

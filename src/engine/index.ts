@@ -16,3 +16,5 @@ export * from './share';
 export * from './util';
 export * from './advisor';
 export * from './achievements';
+export * from './config';
+export * from './rival';

@@ -44,6 +44,7 @@ const randomBot: Bot = {
         moves,
         event: t.event?.choices ? (r() < 0.5 ? 'A' : 'B') : undefined,
         sheet: t.sheets ? Math.floor(r() * (t.sheets.length + 1)) - 1 : undefined,
+        exit: t.exitOffer ? r() < 0.15 : undefined,
       };
     };
   },
@@ -122,7 +123,7 @@ const balanced: Bot = {
       if (ltvCac > 3) prefs.push('boost_ads', 'hire_marketer');
       prefs.push('annual_plans');
     }
-    return { moves: firstOffered(t, prefs), event: t.event?.choices ? cheaperChoice(t) : undefined, sheet: t.sheets ? cleanFirst(t) : undefined };
+    return { moves: firstOffered(t, prefs), event: t.event?.choices ? cheaperChoice(t) : undefined, sheet: t.sheets ? cleanFirst(t) : undefined, exit: t.exitOffer ? runway < 6 || t.exitOffer.multiple >= 5 : undefined };
   },
 };
 

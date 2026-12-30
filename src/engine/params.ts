@@ -185,6 +185,32 @@ export const PARAMS = {
     zombieMultiple: 3,
     zombieArrGrowth: 2,
     endStage: 1, // Series A pricing, no floor, no desperation
+    firedMultiple: 3,
+  },
+  board: {
+    targetGrowth: 1.35, // the board wants MRR x 1.35 by the next meeting
+    meetingEvery: 6,
+    strikesToFire: 2,
+    startConfidence: 60,
+    hitTarget: 15,
+    missTarget: -20,
+    voteMin: 0.2,
+    voteMax: 0.95,
+    bigMoves: ['venture_debt', 'cut_price', 'layoff', 'enterprise'],
+  },
+  exits: {
+    fromMonth: 24,
+    every: 3,
+    minMrr: 15_000,
+    multipleMin: 3,
+    multipleMax: 6,
+    buyers: ['Oracle-ish Corp', 'Big Suite Inc', 'Megasoft', 'Atlas Holdings', 'Paragon Group', 'Northwind Systems'],
+  },
+  rival: {
+    names: ['Copycat.io', 'Clonely', 'FastFollow', 'Mimeo', 'Me2 Labs', 'Echo HQ'],
+    minMult: 0.7,
+    maxMult: 1.3,
+    deadMult: 1.15,
   },
 } as const;
 

@@ -15,10 +15,16 @@ export function adapt(d: Decision, turn: Turn, original?: Turn): Decision {
   const out: Decision = { moves };
   if (turn.event?.choices) out.event = d.event ?? 'A';
   if (turn.sheets) {
-    const template = original?.sheets && d.sheet !== undefined && d.sheet >= 0 ? original.sheets[d.sheet]?.template : undefined;
+    let template: string | undefined;
+    if (original && d.sheet !== undefined && d.sheet >= 0) {
+      template = d.ask !== undefined && original.round
+        ? original.round.vcs.filter((v) => d.ask! <= v.reservation)[d.sheet]?.template
+        : original.sheets?.[d.sheet]?.template;
+    }
     const idx = template ? turn.sheets.findIndex((x) => x.template === template) : -1;
     out.sheet = idx;
   }
+  if (d.exit && turn.exitOffer) out.exit = true;
   return out;
 }
 

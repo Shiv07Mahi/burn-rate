@@ -34,6 +34,10 @@ export function finalize(s: GameState): Result {
     outcome = 'dead';
     deathMonth = s.month;
     monthsSurvived = s.month - 1;
+  } else if (s.outcome === 'fired') {
+    outcome = 'fired';
+    exitValue = mrr * 12 * PARAMS.scoring.firedMultiple;
+    monthsSurvived = s.month - 1;
   } else if (s.outcome === 'acquired') {
     outcome = 'acquired';
     exitValue = s.exitValue ?? mrr * 12 * PARAMS.scoring.acquisitionMultiple;
@@ -69,5 +73,6 @@ export function finalize(s: GameState): Result {
  * ranks above anyone who died; the dead rank by month, then by peak MRR. */
 export function rankScore(outcome: Outcome, payout: number, deathMonth: number, peakMrr: number): number {
   if (outcome === 'dead') return deathMonth * 10_000_000 + Math.min(Math.round(peakMrr), 9_999_999);
+  if (outcome === 'fired') return 500_000_000_000 + Math.round(payout);
   return 1_000_000_000_000 + Math.round(payout);
 }

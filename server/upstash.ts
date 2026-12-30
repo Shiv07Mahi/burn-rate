@@ -3,14 +3,15 @@
 import { Ratelimit } from '@upstash/ratelimit';
 import { Redis } from '@upstash/redis';
 import type { ScoreEntry, Store } from './leaderboard';
+import type { KV } from './auth';
 
-let cached: Store | null = null;
+let cached: (Store & KV) | null = null;
 
 export function redisConfigured(): boolean {
   return !!(process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL) && !!(process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN);
 }
 
-export function upstashStore(): Store {
+export function upstashStore(): Store & KV {
   if (cached) return cached;
   const url = process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL;
   const token = process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN;
@@ -56,6 +57,16 @@ export function upstashStore(): Store {
     },
     async expire(key, seconds) {
       await redis.expire(key, seconds);
+    },
+    async get(key) {
+      const v = await redis.get(key);
+      return v === null || v === undefined ? null : typeof v === 'string' ? v : JSON.stringify(v);
+    },
+    async setNx(key, value) {
+      return (await redis.set(key, value, { nx: true })) === 'OK';
+    },
+    async set(key, value) {
+      await redis.set(key, value);
     },
     async allow(bucket, limit, windowSeconds) {
       const r = await limiter(limit, windowSeconds).limit(bucket);

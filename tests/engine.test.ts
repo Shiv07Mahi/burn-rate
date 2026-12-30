@@ -67,7 +67,7 @@ describe('determinism', () => {
 describe('golden game', () => {
   it('matches the committed month-by-month record', () => {
     const golden = JSON.parse(readFileSync(new URL('./golden.json', import.meta.url), 'utf8'));
-    const played = playGame(golden.seed, golden.decisions);
+    const played = playGame(golden.seed, golden.decisions, golden.config);
     const rows = played.final.history.map((h) => [h.month, Math.round(h.cashEnd), Math.round(h.mrr), +h.customers.toFixed(3), h.quality]);
     expect(rows).toEqual(golden.rows);
     expect(finalize(played.final).outcome).toBe(golden.outcome);

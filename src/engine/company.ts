@@ -3,6 +3,7 @@ import { initialCapTable } from './captable';
 import { monthMath } from './economics';
 import { pickInt, pickOne, rng } from './rng';
 import type { GameState } from './state';
+import { DEFAULT_CONFIG, ERAS, MODES, type GameConfig } from './config';
 
 const ADJ = ['Quiet', 'Bright', 'Lumen', 'Orbit', 'Cedar', 'Signal', 'Harbor', 'Vector', 'Atlas', 'Pilot', 'Mosaic', 'Copper', 'Nimbus', 'Ledger', 'Kite', 'Folio'];
 const NOUN = ['Desk', 'Stack', 'Loop', 'Works', 'Base', 'Flow', 'Layer', 'Hub', 'Grid', 'Lane', 'Forge', 'Board', 'Path', 'Shelf'];
@@ -33,10 +34,11 @@ export const seedDate = (seed: string): string | null => {
   return m ? m[1] : null;
 };
 
-export function baseState(seed: string): GameState {
+export function baseState(seed: string, config: GameConfig = DEFAULT_CONFIG): GameState {
   const st = PARAMS.start;
   return {
     seed,
+    config: { ...config },
     month: 1,
     over: false,
     company: { name: 'Default Co', product: 'B2B software, sold per customer per month' },
@@ -64,7 +66,7 @@ export function baseState(seed: string): GameState {
     prepaid: [],
     oneOffs: 0,
     debtTaken: false,
-    debtRate: PARAMS.moves.debtRate,
+    debtRate: ERAS[config.era].debtRate,
     roundsRaised: 0,
     failedRaises: 0,
     raiseAttempts: 0,
@@ -72,6 +74,8 @@ export function baseState(seed: string): GameState {
     raisedThisMonth: 0,
     captable: initialCapTable(),
     stagesRaised: [],
+    rivalNews: [],
+    competitionMult: 1,
     complianceDelayed: false,
     eventFires: {},
     history: [],
@@ -82,8 +86,9 @@ export function baseState(seed: string): GameState {
 
 /** A new game. The seed "default" uses the exact default parameters; any
  * other seed generates a company with small, seeded shifts to them. */
-export function newGame(seed: string): GameState {
-  const s = baseState(seed);
+export function newGame(seed: string, config: GameConfig = DEFAULT_CONFIG): GameState {
+  const s = baseState(seed, config);
+  if (config.rival) s.rival = newGame(`${seed}|rival`, { ...config, rival: false });
   if (seed === DEFAULT_SEED) return s;
   const c = PARAMS.company;
   const r = rng(seed, 'company', 0);
@@ -94,6 +99,6 @@ export function newGame(seed: string): GameState {
   s.customers = pickInt(r, c.customersMin, c.customersMax);
   const runwayTarget = c.runwayMin + r() * (c.runwayMax - c.runwayMin);
   const burn = monthMath(s, 0).runwayBurn;
-  s.cash = Math.round((burn * runwayTarget) / 10_000) * 10_000;
+  s.cash = MODES[config.mode].cash ?? Math.round((burn * runwayTarget) / 10_000) * 10_000;
   return s;
 }

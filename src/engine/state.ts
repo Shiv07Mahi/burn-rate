@@ -1,6 +1,8 @@
 // Types for the whole game. GameRecord = { seed, decisions } is the whole
 // save file and the whole leaderboard submission.
 
+import type { GameConfig } from './config';
+
 export type Role = 'engineer' | 'rep' | 'marketer';
 
 export interface Hire {
@@ -93,7 +95,7 @@ export interface Round {
   closeMonth: number;
 }
 
-export type Outcome = 'dead' | 'acquired' | 'zombie' | 'survivor';
+export type Outcome = 'dead' | 'acquired' | 'zombie' | 'survivor' | 'fired';
 
 export interface MonthRecord {
   month: number;
@@ -126,8 +128,16 @@ export interface Company {
   product: string;
 }
 
+export interface Board {
+  target: number; // MRR the board wants by the deadline
+  deadline: number; // month of the board meeting
+  strikes: number;
+  confidence: number; // 0 to 100, the chance a vote on a big move passes
+}
+
 export interface GameState {
   seed: string;
+  config: GameConfig;
   month: number; // the month about to be played, 1..36
   over: boolean;
   outcome?: Outcome;
@@ -173,6 +183,10 @@ export interface GameState {
   captable: Holder[];
   stagesRaised: string[];
 
+  board?: Board;
+  rival?: GameState;
+  rivalNews: string[];
+  competitionMult: number;
   complianceDelayed: boolean;
   eventFires: Record<string, number>;
   history: MonthRecord[];
@@ -205,10 +219,15 @@ export interface Decision {
   event?: Choice;
   /** Index into the term sheets on offer this month, or -1 to walk away. */
   sheet?: number;
+  /** The pre-money valuation you ask for in the valuation duel. */
+  ask?: number;
+  /** Accept this month's exit offer. */
+  exit?: boolean;
 }
 
 export interface GameRecord {
   seed: string;
+  config: GameConfig;
   decisions: Decision[];
 }
 
@@ -219,11 +238,36 @@ export interface EventView {
   choices?: { A: string; B: string };
 }
 
+export interface VcOffer {
+  investor: string;
+  template: SheetTemplate;
+  /** The most this VC will pay, as a pre-money valuation. Hidden in the game. */
+  reservation: number;
+}
+
+export interface RoundOffer {
+  stage: number;
+  stageName: string;
+  basePre: number;
+  arr: number;
+  vcs: VcOffer[];
+  feedback: string[];
+}
+
+export interface ExitOffer {
+  buyer: string;
+  multiple: number;
+  value: number;
+}
+
 export interface Turn {
   month: number;
   offers: MoveId[];
   event?: EventView;
   sheets?: TermSheet[];
+  round?: RoundOffer;
   vcFeedback?: string[];
   stageName?: string;
+  exitOffer?: ExitOffer;
+  boardMeeting?: boolean;
 }

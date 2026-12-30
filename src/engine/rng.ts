@@ -43,7 +43,7 @@ export function sfc32(a: number, b: number, c: number, d: number): Rand {
   };
 }
 
-export type Stream = 'company' | 'offers' | 'events' | 'noise' | 'deal' | 'vc' | 'fine' | 'morale';
+export type Stream = 'company' | 'offers' | 'events' | 'noise' | 'deal' | 'vc' | 'fine' | 'morale' | 'board' | 'exit' | 'shock';
 
 /** One independent stream per purpose and month, so a different decision in
  * month 7 never shifts the luck in month 8. */

@@ -1,7 +1,7 @@
 // Leaderboard logic, independent of Redis so it can be tested with an
 // in-memory store. The server never trusts a score from the client: it
 // replays the seed and decision list with the same engine.
-import { dailySeed, finalize, IllegalDecision, playGame, seedDate, type Decision, type MoveId, MOVE_IDS } from '../src/engine';
+import { dailyConfig, dailySeed, finalize, IllegalDecision, MODE_IDS, playGame, seedDate, type Decision, type Mode, type MoveId, MOVE_IDS } from '../src/engine';
 
 export interface ScoreEntry {
   member: string;
@@ -33,8 +33,14 @@ export class HttpError extends Error {
   }
 }
 
-export const lbKey = (date: string) => `lb:${date}`;
-export const metaKey = (date: string) => `lbmeta:${date}`;
+// Medium keeps the original key names, so boards from before modes still count.
+export const lbKey = (date: string, mode: Mode = 'medium') => (mode === 'medium' ? `lb:${date}` : `lb:${mode}:${date}`);
+export const metaKey = (date: string, mode: Mode = 'medium') => (mode === 'medium' ? `lbmeta:${date}` : `lbmeta:${mode}:${date}`);
+const asMode = (m: unknown): Mode => {
+  if (m === undefined || m === null || m === '') return 'medium';
+  if (typeof m !== 'string' || !(MODE_IDS as string[]).includes(m)) throw new HttpError(400, 'Bad mode');
+  return m as Mode;
+};
 
 export interface Meta {
   nickname: string;
@@ -46,6 +52,8 @@ export interface Meta {
 
 export interface SubmitBody {
   seed: string;
+  mode: Mode;
+  username?: string;
   decisions: Decision[];
   nickname: string;
   deviceId: string;
@@ -77,9 +85,17 @@ export function parseBody(raw: unknown): SubmitBody {
       if (typeof x.sheet !== 'number' || !Number.isInteger(x.sheet) || x.sheet < -1 || x.sheet > 2) throw new HttpError(400, 'Bad term sheet choice');
       out.sheet = x.sheet;
     }
+    if (x.ask !== undefined && x.ask !== null) {
+      if (typeof x.ask !== 'number' || !Number.isFinite(x.ask) || x.ask <= 0 || x.ask > 1e12) throw new HttpError(400, 'Bad valuation ask');
+      out.ask = x.ask;
+    }
+    if (x.exit !== undefined && x.exit !== null) {
+      if (typeof x.exit !== 'boolean') throw new HttpError(400, 'Bad exit choice');
+      out.exit = x.exit;
+    }
     return out;
   });
-  return { seed: b.seed, decisions, nickname: b.nickname as string, deviceId: b.deviceId };
+  return { seed: b.seed, mode: asMode(b.mode), decisions, nickname: b.nickname as string, deviceId: b.deviceId };
 }
 
 const isoDay = (now: Date, offsetDays = 0) => new Date(now.getTime() + offsetDays * 86_400_000).toISOString().slice(0, 10);
@@ -94,8 +110,10 @@ export interface SubmitResult {
   payout: number;
 }
 
-export async function submit(store: Store, raw: unknown, ip: string, now: Date = new Date()): Promise<SubmitResult> {
+export async function submit(store: Store, raw: unknown, ip: string, now: Date = new Date(), username?: string): Promise<SubmitResult> {
   const body = parseBody(raw);
+  // A signed-in player ranks once per account, not once per device.
+  const member = username ? `u:${username}` : body.deviceId;
   if (!(await store.allow(`rl:dev:${body.deviceId}`, 10, 3600))) throw new HttpError(429, 'Too many submits from this device. Try again in an hour.');
   if (!(await store.allow(`rl:ip:${ip}`, 30, 3600))) throw new HttpError(429, 'Too many submits from this network. Try again in an hour.');
 
@@ -107,7 +125,7 @@ export async function submit(store: Store, raw: unknown, ip: string, now: Date =
 
   let played;
   try {
-    played = playGame(body.seed, body.decisions);
+    played = playGame(body.seed, body.decisions, dailyConfig(body.mode, date));
   } catch (e) {
     if (e instanceof IllegalDecision) throw new HttpError(422, `Replay rejected: ${e.message}`);
     throw e;
@@ -115,8 +133,9 @@ export async function submit(store: Store, raw: unknown, ip: string, now: Date =
   if (!played.final.over) throw new HttpError(422, 'Replay rejected: the game is not finished');
   const r = finalize(played.final);
 
-  const key = lbKey(date);
-  const added = await store.zaddNx(key, r.rankScore, body.deviceId);
+  const key = lbKey(date, body.mode);
+  const mk = metaKey(date, body.mode);
+  const added = await store.zaddNx(key, r.rankScore, member);
   if (added) {
     const meta: Meta = {
       nickname: body.nickname,
@@ -125,16 +144,16 @@ export async function submit(store: Store, raw: unknown, ip: string, now: Date =
       month: r.deathMonth ?? r.monthsSurvived,
       peakMrr: Math.round(r.peakMrr),
     };
-    await store.hset(metaKey(date), body.deviceId, JSON.stringify(meta));
+    await store.hset(mk, member, JSON.stringify(meta));
     await store.expire(key, TTL_SECONDS);
-    await store.expire(metaKey(date), TTL_SECONDS);
+    await store.expire(mk, TTL_SECONDS);
   }
-  const { rank, total, percentile } = await rankOf(store, date, body.deviceId);
+  const { rank, total, percentile } = await rankOf(store, key, member);
   return { ok: true, rank: rank ?? 0, total, percentile, alreadySubmitted: !added, outcome: r.outcome, payout: Math.round(r.founderPayout) };
 }
 
-async function rankOf(store: Store, date: string, device: string) {
-  const [r, total] = await Promise.all([store.zrevrank(lbKey(date), device), store.zcard(lbKey(date))]);
+async function rankOf(store: Store, key: string, member: string) {
+  const [r, total] = await Promise.all([store.zrevrank(key, member), store.zcard(key)]);
   if (r === null) return { rank: null, total, percentile: 0 };
   const rank = r + 1;
   return { rank, total, percentile: total > 0 ? ((total - rank) / total) * 100 : 0 };
@@ -142,24 +161,28 @@ async function rankOf(store: Store, date: string, device: string) {
 
 export interface LeaderboardResult {
   date: string;
+  mode: Mode;
   total: number;
   top: Array<Meta & { rank: number; you?: boolean }>;
   you: { rank: number; percentile: number } | null;
 }
 
-export async function leaderboard(store: Store, date: unknown, device: unknown): Promise<LeaderboardResult> {
+export async function leaderboard(store: Store, date: unknown, device: unknown, modeRaw?: unknown, username?: string): Promise<LeaderboardResult> {
   if (typeof date !== 'string' || !DATE.test(date)) throw new HttpError(400, 'date must be YYYY-MM-DD');
-  const top = await store.zrevrange(lbKey(date), 0, TOP_N - 1);
-  const metas = top.length ? await store.hmget(metaKey(date), top.map((t) => t.member)) : [];
-  const dev = typeof device === 'string' ? device : '';
+  const mode = asMode(modeRaw);
+  const key = lbKey(date, mode);
+  const top = await store.zrevrange(key, 0, TOP_N - 1);
+  const metas = top.length ? await store.hmget(metaKey(date, mode), top.map((t) => t.member)) : [];
+  const dev = username ? `u:${username}` : typeof device === 'string' ? device : '';
   const rows = top.map((t, i) => {
     const m = parseMeta(metas[i]);
     return { ...m, rank: i + 1, you: t.member === dev || undefined };
   });
-  const me = dev ? await rankOf(store, date, dev) : null;
+  const me = dev ? await rankOf(store, key, dev) : null;
   return {
     date,
-    total: await store.zcard(lbKey(date)),
+    mode,
+    total: await store.zcard(key),
     top: rows,
     you: me && me.rank ? { rank: me.rank, percentile: me.percentile } : null,
   };

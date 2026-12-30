@@ -1,4 +1,5 @@
 import { PARAMS } from './params';
+import { ERAS } from './config';
 import type { GameState, MonthRecord, Role } from './state';
 import { active, cents, clamp, interp, product, sum } from './util';
 
@@ -23,7 +24,7 @@ export const marketBar = (month: number) => P.quality.marketBarStart + P.quality
 export function churnRate(s: GameState, month: number): number {
   const e = interp(P.elasticity, s.arpu / s.arpuRef);
   const gap = Math.max(0, marketBar(month) - s.quality);
-  const base = s.baseChurn * (1.5 - s.quality / 100) * e * s.churnPermMult * product(s, 'churnMult', month) * product(s, 'cs', month) * (1 + P.quality.marketGapChurn * gap);
+  const base = s.baseChurn * ERAS[s.config.era].churnMult * (1.5 - s.quality / 100) * e * s.churnPermMult * product(s, 'churnMult', month) * product(s, 'cs', month) * (1 + P.quality.marketGapChurn * gap);
   return clamp(base + sum(s, 'churnAdd', month), 0, 1);
 }
 
@@ -40,7 +41,7 @@ export function debtService(s: GameState) {
 }
 
 export function cacEffective(s: GameState, month: number) {
-  return s.cacBase * product(s, 'cacMult', month) * (1 + s.adSpend / P.growth.adSaturation);
+  return s.cacBase * ERAS[s.config.era].cacMult * product(s, 'cacMult', month) * (1 + s.adSpend / P.growth.adSaturation);
 }
 
 export interface MonthMath {
@@ -83,7 +84,7 @@ export function monthMath(s: GameState, eps: number): MonthMath {
   const newPaid = s.adSpend > 0 ? (s.adSpend / cacEff) * mQ : 0;
   const newSales = ramped(s, 'rep', t) * P.growth.repCustomersPerMonth * mQ;
   const newOrganic = (P.growth.organicBase + P.growth.organicPerCustomer * s.customers + s.organicBonus + sum(s, 'organicAdd', t)) * mQ;
-  const newMult = s.newPermMult * product(s, 'newMult', t) * Math.max(0.2, interp(P.conversion, s.arpu / s.arpuRef));
+  const newMult = s.newPermMult * ERAS[s.config.era].newMult * s.competitionMult * product(s, 'newMult', t) * Math.max(0.2, interp(P.conversion, s.arpu / s.arpuRef));
   const newTotal = Math.max(0, (newPaid + newSales + newOrganic) * newMult * (1 + eps));
 
   const churn = churnRate(s, t);

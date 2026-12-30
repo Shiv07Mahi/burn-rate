@@ -2,7 +2,8 @@ import { PARAMS } from './params';
 import { ownership, roundMath } from './captable';
 import { burnMultiple, grossMarginNow, growthRatio, monthMath, mrrOf, runwayMonths } from './economics';
 import { pickOne, rng } from './rng';
-import type { GameState, SheetTemplate, TermSheet } from './state';
+import type { GameState, RoundOffer, SheetTemplate, TermSheet, VcOffer } from './state';
+import { ERAS, MODES } from './config';
 import { band, clamp, product, usd } from './util';
 
 const F = PARAMS.fundraise;
@@ -56,21 +57,24 @@ export function factors(s: GameState, withDesperation: boolean, trailing = false
 export const factorProduct = (f: Factors) => f.fGrowth * f.fEff * f.fMargin * f.fMarket * f.fSignal * f.fDesperation;
 
 /** Pre-money valuation for a stage: max(floor, ARR x multiple x factors). */
-export function preMoney(_s: GameState, stage: number, f: Factors, useFloor = true): number {
+export function preMoney(s: GameState, stage: number, f: Factors, useFloor = true): number {
   const st = F.stages[stage];
-  const v = f.arr * st.multiple * factorProduct(f);
+  const v = f.arr * st.multiple * factorProduct(f) * MODES[s.config.mode].valuationMult * ERAS[s.config.era].valuationMult;
   return useFloor ? Math.max(st.floor, v) : v;
 }
 
 export function gateCheck(s: GameState, stage: number, f: Factors): { ok: boolean; misses: string[]; clearance: number } {
   const st = F.stages[stage];
+  const mode = MODES[s.config.mode];
+  const minG = st.minG + mode.gateGAdd;
+  const maxBm = Math.min(st.maxBurnMultiple, mode.maxBurnMultiple);
   const mrr = mrrOf(s);
   const misses: string[] = [];
   if (mrr < st.minMrr) misses.push(`MRR is ${usd(mrr)}. ${st.name} investors want ${usd(st.minMrr)}+.`);
-  if (f.G < st.minG) misses.push(`3-month growth is ${f.G.toFixed(2)}x. They want ${st.minG}x+.`);
-  if (f.burnMultiple > st.maxBurnMultiple) misses.push(`Burn multiple is ${fmtBm(f.burnMultiple)}. They want ${st.maxBurnMultiple} or less.`);
+  if (f.G < minG) misses.push(`3-month growth is ${f.G.toFixed(2)}x. They want ${minG.toFixed(2)}x+.`);
+  if (f.burnMultiple > maxBm) misses.push(`Burn multiple is ${fmtBm(f.burnMultiple)}. They want ${maxBm} or less${mode.maxBurnMultiple < Infinity ? ': in a funding winter they want a path to profit' : ''}.`);
   if (f.grossMargin < st.minGm) misses.push(`Gross margin is ${Math.round(f.grossMargin * 100)}%. They want ${Math.round(st.minGm * 100)}%+.`);
-  const clearance = Math.min(mrr / st.minMrr, f.G / st.minG) - 1;
+  const clearance = Math.min(mrr / st.minMrr, f.G / minG) - 1;
   return { ok: misses.length === 0, misses, clearance };
 }
 
@@ -94,38 +98,59 @@ export interface RoundResult {
   stageName: string;
   sheets: TermSheet[];
   feedback: string[];
+  round: RoundOffer;
 }
 
-export function computeSheets(s: GameState): RoundResult {
+/** Which VCs are interested this round, and the most each will pay. */
+export function computeRound(s: GameState): RoundOffer {
   const round = s.round!;
   const stage = round.stage;
   const st = F.stages[stage];
   const f = factors(s, true);
   const gate = gateCheck(s, stage, f);
-  if (!gate.ok) {
-    return { stageName: st.name, sheets: [], feedback: ['No term sheets. Every investor passed.', ...gate.misses] };
-  }
+  const base: RoundOffer = { stage, stageName: st.name, basePre: 0, arr: f.arr, vcs: [], feedback: [] };
+  if (!gate.ok) return { ...base, feedback: ['No term sheets. Every investor passed.', ...gate.misses] };
   const r = rng(s.seed, 'vc', round.attempt);
-  const chance = clamp(F.vcBaseChance + F.vcClearBonus * gate.clearance, F.vcMinChance, F.vcMaxChance);
-  const pre = preMoney(s, stage, f);
-  const templates: SheetTemplate[] = ['clean', 'headline', 'small'];
+  const chance = clamp(F.vcBaseChance + F.vcClearBonus * gate.clearance + MODES[s.config.mode].vcChanceAdd + ERAS[s.config.era].vcChanceAdd, F.vcMinChance, F.vcMaxChance);
+  const pre = Math.round(preMoney(s, stage, f));
   const names = [...VC_NAMES];
-  const sheets: TermSheet[] = [];
+  const vcs: VcOffer[] = [];
   const fb: string[] = [];
-  for (const template of templates) {
+  for (const template of ['clean', 'headline', 'small'] as SheetTemplate[]) {
     const roll = r();
     const name = pickOne(r, names);
     names.splice(names.indexOf(name), 1);
+    const u = 0.85 + r() * 0.5; // how far above their own price this VC will stretch
     if (roll >= chance) {
       fb.push(`${name} passed. ${feedback(f)}`);
       continue;
     }
-    sheets.push(makeSheet(s, template, stage, pre, name));
-    fb.push(`${name} is in. ${feedback(f)}`);
+    vcs.push({ investor: name, template, reservation: Math.round(pre * u) });
+    fb.push(`${name} is interested. ${feedback(f)}`);
   }
   if (f.fDesperation < 1) fb.push('Every VC noticed you have under 3 months of cash. That cost you 20% on price.');
-  if (sheets.length === 0) fb.unshift('No term sheets. You cleared the bar, but nobody bit this time.');
-  return { stageName: st.name, sheets, feedback: fb };
+  if (vcs.length === 0) fb.unshift('No term sheets. You cleared the bar, but nobody bit this time.');
+  return { ...base, basePre: pre, vcs, feedback: fb };
+}
+
+export const ASK_MIN = 0.3;
+export const ASK_MAX = 3;
+
+/** Term sheets for a pre-money ask. With no ask, every interested VC offers
+ * at its own price. With an ask, a VC offers at your price if it is at or
+ * under the most it will pay, and walks if not. */
+export function sheetsFor(s: GameState, offer: RoundOffer, ask?: number): TermSheet[] {
+  const out: TermSheet[] = [];
+  for (const vc of offer.vcs) {
+    if (ask !== undefined && ask > vc.reservation) continue;
+    out.push(makeSheet(s, vc.template, offer.stage, ask ?? offer.basePre, vc.investor));
+  }
+  return out;
+}
+
+export function computeSheets(s: GameState): RoundResult {
+  const round = computeRound(s);
+  return { stageName: round.stageName, sheets: sheetsFor(s, round), feedback: round.feedback, round };
 }
 
 export function makeSheet(s: GameState, template: SheetTemplate, stage: number, basePre: number, investor: string): TermSheet {

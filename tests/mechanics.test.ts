@@ -16,7 +16,7 @@ describe('morale', () => {
 
   it('stays between 0 and 100', () => {
     const golden = JSON.parse(readFileSync(new URL('./golden.json', import.meta.url), 'utf8'));
-    for (const st of playGame(golden.seed, golden.decisions).states) {
+    for (const st of playGame(golden.seed, golden.decisions, golden.config).states) {
       expect(st.morale).toBeGreaterThanOrEqual(0);
       expect(st.morale).toBeLessThanOrEqual(100);
     }
@@ -35,7 +35,7 @@ describe('advisor and badges', () => {
     const s = newGame(dailySeed('2027-07-02'));
     expect(advise(s, beginTurn(s)).title).toBe('Month 1');
     const golden = JSON.parse(readFileSync(new URL('./golden.json', import.meta.url), 'utf8'));
-    const final = playGame(golden.seed, golden.decisions).final;
+    const final = playGame(golden.seed, golden.decisions, golden.config).final;
     const ids = earnedBadges(final, finalize(final)).map((b) => b.id);
     expect(ids).toContain('survivor');
     expect(ids).toContain('seed');
