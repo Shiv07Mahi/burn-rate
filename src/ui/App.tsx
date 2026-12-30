@@ -1,5 +1,5 @@
-import { Suspense, lazy, useCallback, useEffect, useState, type ReactNode } from 'react';
-import { DEFAULT_CONFIG, dailySeed, isConfig, isoWeek, weeklyConfig, weeklySeed, type Decision, type GameConfig } from '../engine';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { DEFAULT_CONFIG, dailySeed, isConfig, isoWeek, playGame, weeklyConfig, weeklySeed, type Decision, type GameConfig } from '../engine';
 import { AccountModal } from './components/Account';
 import { Briefing, markBriefed, wasBriefed } from './components/Learn';
 import type { StartKind } from './components/ModePicker';
@@ -55,6 +55,9 @@ export function App() {
   const [{ route, challenge: initialChallenge }, setNav] = useState(parseHash);
   const [challenge, setChallenge] = useState<ChallengeLink | null>(initialChallenge);
   const [run, setRun] = useState<SavedRun | null>(() => loadRun());
+  // A finished run stays saved so its result screen can reopen, but it is not resumable.
+  const runOver = useMemo(() => (run ? playGame(run.seed, run.decisions, run.config ?? DEFAULT_CONFIG).final.over : false), [run]);
+  const live = run && !runOver;
   const sound = useSound();
   const progress = useProgress();
   const account = useAccount();
@@ -153,7 +156,7 @@ export function App() {
     go('home');
   };
 
-  const home = <HomeScreen onStart={start} run={run} onResume={() => go('play')} onGo={go} challenge={challenge} onChallenge={acceptChallenge} onDismissChallenge={() => setChallenge(null)} />;
+  const home = <HomeScreen onStart={start} run={live ? run : null} onResume={() => go('play')} onGo={go} challenge={challenge} onChallenge={acceptChallenge} onDismissChallenge={() => setChallenge(null)} />;
 
   return (
     <div className="min-h-screen bg-ink text-fg">
@@ -165,7 +168,7 @@ export function App() {
             <span className="display text-xl tracking-wide">BURN<span className="text-fire">RATE</span></span>
           </button>
           <div className="flex flex-wrap items-center gap-1 sm:gap-2">
-            <NavLink onClick={() => (run ? go('play') : go('home'))} active={route === 'play'}>{run ? 'Resume' : 'Play'}</NavLink>
+            <NavLink onClick={() => (live ? go('play') : go('home'))} active={route === 'play'}>{live ? 'Resume' : 'Play'}</NavLink>
             <NavLink onClick={() => go('history')} active={route === 'history'}>History</NavLink>
             <NavLink onClick={() => go('engine')} active={route === 'engine'}>Engine</NavLink>
             <NavLink onClick={() => go('mechanics')} active={route === 'mechanics'} testId="nav-mechanics">Mechanics</NavLink>
