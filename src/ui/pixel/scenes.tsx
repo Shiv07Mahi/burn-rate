@@ -212,7 +212,14 @@ export function OfficeScene({ s, netBurn, mrr, runway }: { s: GameState; netBurn
 }
 
 /** A single sprite as a small inline image. */
-export function SpriteIcon({ sprite, scale = 3, className = '', label }: { sprite: Sprite; scale?: number; className?: string; label?: string }) {
+type SpriteIconProps = { sprite: Sprite; scale?: number; className?: string; label?: string };
+
+// A still sprite draws once, so a new sprite needs a fresh canvas.
+export function SpriteIcon(props: SpriteIconProps) {
+  return <SpriteCanvas key={props.sprite.join('|')} {...props} />;
+}
+
+function SpriteCanvas({ sprite, scale = 3, className = '', label }: SpriteIconProps) {
   const w = Math.max(...sprite.map((r) => r.length));
   const h = sprite.length;
   const { ref } = usePixelCanvas(w, h, (ctx) => {
