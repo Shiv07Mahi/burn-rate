@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
-  EVENT_BY_ID, MOVES, PARAMS, beginTurn, burnMultiple, cacEffective, grossMarginNow, growthRatio, headcount, marketBar, mrrOf, ownership,
+  DEFAULT_CONFIG, ERAS, EVENT_BY_ID, MODES, MOVES, PARAMS, beginTurn, founderPayout, rivalName, voteChance, waterfall, burnMultiple, cacEffective, grossMarginNow, growthRatio, headcount, marketBar, mrrOf, ownership,
   playGame, previewMove, project, qualityMult, ramped, resolve, type Choice, type Decision, type GameState, type MoveId, type MovePreview, type Turn,
 } from '../../engine';
 import { CashChart } from '../components/Charts';
-import { Advisor, Briefing, Glossary } from '../components/Learn';
+import { Advisor, Briefing, Glossary, MOVE_HINTS } from '../components/Learn';
 import { Button, Frame, Fuse, Meter, Modal, MonthPips, Num, useTween } from '../components/ui';
 import { months, pct, usd } from '../format';
 import { OfficeScene, SpriteIcon } from '../pixel/scenes';
@@ -32,7 +32,7 @@ const wasBriefed = () => {
 export function PlayScreen({ run, onDecide, onQuit, onLeaderboard, onPractice }: {
   run: SavedRun; onDecide: (d: Decision) => void; onQuit: () => void; onLeaderboard: () => void; onPractice: () => void;
 }) {
-  const played = useMemo(() => playGame(run.seed, run.decisions), [run]);
+  const played = useMemo(() => playGame(run.seed, run.decisions, run.config ?? DEFAULT_CONFIG), [run]);
   const s = played.final;
   const [report, setReport] = useState<Report | null>(null);
   const [briefing, setBriefing] = useState(() => !wasBriefed() && run.decisions.length === 0);
@@ -46,7 +46,7 @@ export function PlayScreen({ run, onDecide, onQuit, onLeaderboard, onPractice }:
     const previews = d.moves.map((id) => ({ id, p: previewMove(s, id, d.moves.filter((x) => x !== id)) }));
     const next = resolve(s, d, turn);
     setReport({ prev: s, next, previews });
-    if (next.over) sfx(next.outcome === 'dead' ? 'die' : 'win');
+    if (next.over) sfx(next.outcome === 'dead' || next.outcome === 'fired' ? 'die' : 'win');
     else if (next.log.some((l) => l.startsWith('Raised'))) sfx('coin');
     else sfx('end');
     onDecide(d);
@@ -79,21 +79,26 @@ function TurnView({ s, run, onCommit, onQuit, blocked, onHelp, onBriefing }: {
 }) {
   const turn = useMemo(() => beginTurn(s), [s]);
   const [sheet, setSheet] = useState<number | undefined>(undefined);
+  const [ask, setAsk] = useState<number | undefined>(undefined);
+  const [exitSeen, setExitSeen] = useState(false);
   const [eventChoice, setEventChoice] = useState<Choice | 'none' | undefined>(undefined);
   const [picks, setPicks] = useState<MoveId[]>([]);
 
   const needSheet = !!turn.sheets && sheet === undefined;
   const needEvent = !needSheet && !!turn.event && eventChoice === undefined;
-  const ready = !needSheet && !needEvent && !blocked;
+  const needExit = !needSheet && !needEvent && !!turn.exitOffer && !exitSeen;
+  const ready = !needSheet && !needEvent && !needExit && !blocked;
 
   const toggle = (m: MoveId) => {
     sfx('select');
     setPicks((p) => (p.includes(m) ? p.filter((x) => x !== m) : p.length >= PARAMS.moves.picksPerMonth ? [p[1], m] : [...p, m]));
   };
 
-  const end = () => {
-    const d: Decision = { moves: picks };
+  const end = (sell = false) => {
+    const d: Decision = { moves: sell ? [] : picks };
     if (turn.sheets) d.sheet = sheet ?? -1;
+    if (ask !== undefined) d.ask = ask;
+    if (sell) d.exit = true;
     if (turn.event?.choices && (eventChoice === 'A' || eventChoice === 'B')) d.event = eventChoice;
     onCommit(d, turn);
   };
@@ -115,13 +120,34 @@ function TurnView({ s, run, onCommit, onQuit, blocked, onHelp, onBriefing }: {
     return () => window.removeEventListener('keydown', onKey);
   });
 
-  if (needSheet && !blocked) return <PitchScreen s={s} turn={turn} onChoose={setSheet} />;
+  if (needSheet && !blocked) return <PitchScreen s={s} turn={turn} onChoose={(i, a) => { setAsk(a); setSheet(i); }} />;
 
   return (
     <div>
-      <Dashboard s={s} run={run} turn={turn} picks={picks} toggle={toggle} onEnd={end} onQuit={onQuit} onHelp={onHelp} onBriefing={onBriefing} />
+      <Dashboard s={s} run={run} turn={turn} picks={picks} toggle={toggle} onEnd={() => end()} onQuit={onQuit} onHelp={onHelp} onBriefing={onBriefing} />
       {needEvent && !blocked && turn.event && <EventModal turn={turn} onChoose={setEventChoice} />}
+      {needExit && !blocked && turn.exitOffer && <ExitModal s={s} turn={turn} onSell={() => end(true)} onDecline={() => setExitSeen(true)} />}
     </div>
+  );
+}
+
+function ExitModal({ s, turn, onSell, onDecline }: { s: GameState; turn: Turn; onSell: () => void; onDecline: () => void }) {
+  const x = turn.exitOffer!;
+  const take = founderPayout(waterfall(s.captable, x.value, s.debt?.balance ?? 0));
+  return (
+    <Modal title={`${x.buyer} wants to buy you`} label="Exit offer" kicker="Exit offer" tone="accent">
+      <p className="text-dim">They offer <b className="num text-fg">{x.multiple}x</b> your yearly revenue. Selling ends the game today.</p>
+      <dl className="num mt-4 grid grid-cols-2 gap-y-2 text-sm">
+        <dt className="text-dim">Price</dt><dd className="text-right text-xl text-accent">{usd(x.value)}</dd>
+        <dt className="text-dim">You take home</dt><dd className="text-right text-xl">{usd(take)}</dd>
+        <dt className="text-dim">Months left</dt><dd className="text-right">{PARAMS.months - s.month + 1}</dd>
+      </dl>
+      <p className="mt-3 text-xs text-dim">Investors with a preference are paid first, so you take home less than your stake times the price. Saying no keeps the game going. Another buyer may come in 3 months, or may not.</p>
+      <div className="mt-5 flex flex-wrap gap-3">
+        <Button onClick={onSell} testId="exit-sell">Sell for {usd(x.value)}</Button>
+        <Button kind="ghost" onClick={onDecline} testId="exit-decline">Keep building</Button>
+      </div>
+    </Modal>
   );
 }
 
@@ -176,7 +202,11 @@ function Dashboard({ s, run, turn, picks, toggle, onEnd, onQuit, onHelp, onBrief
       <Frame>
         <div className="grid gap-5 lg:grid-cols-[1fr_1.3fr_1.4fr] lg:items-end">
           <div className="min-w-0">
-            <div className="pix text-[10px] uppercase text-dim">{run.mode === 'daily' ? 'Daily run' : 'Practice'}</div>
+            <div className="pix flex flex-wrap gap-x-2 text-[10px] uppercase text-dim">
+              <span>{run.mode === 'daily' ? 'Daily run' : 'Practice'}</span>
+              <span className="text-cyan">{MODES[s.config.mode].name} · {MODES[s.config.mode].title}</span>
+              <span className={s.config.era === 'normal' ? '' : s.config.era === 'boom' ? 'text-accent' : 'text-fire'} title={ERAS[s.config.era].blurb}>{ERAS[s.config.era].name}</span>
+            </div>
             <div className="display truncate text-2xl">{s.company.name}</div>
             <div className="num mb-2 text-sm text-dim" data-testid="month">Month {s.month} of {PARAMS.months}</div>
             <MonthPips month={s.month} history={s.history} />
@@ -205,6 +235,8 @@ function Dashboard({ s, run, turn, picks, toggle, onEnd, onQuit, onHelp, onBrief
           <Frame>
             <Advisor s={s} turn={turn} />
           </Frame>
+          {s.board && <BoardPanel s={s} meeting={!!turn.boardMeeting} />}
+          {s.rival && <RivalPanel s={s} />}
           {statuses.length > 0 && (
             <div className="flex flex-wrap gap-2">
               {statuses.map((x) => <span key={x} className="pix bg-panel2 px-2 py-1 text-[10px] uppercase text-dim">{x}</span>)}
@@ -215,7 +247,7 @@ function Dashboard({ s, run, turn, picks, toggle, onEnd, onQuit, onHelp, onBrief
         <Frame title="Your move · pick up to 2" right={<button onClick={onHelp} className="pix text-[10px] uppercase text-cyan hover:underline" data-testid="open-glossary">What do these words mean?</button>}>
           <div className="grid gap-3 sm:grid-cols-2">
             {turn.offers.map((m, i) => (
-              <MoveCard key={m} s={s} id={m} index={i} picked={picks.includes(m)} others={picks.filter((x) => x !== m)} onToggle={() => toggle(m)} />
+              <MoveCard key={m} s={s} id={m} index={i} picked={picks.includes(m)} others={picks.filter((x) => x !== m)} onToggle={() => toggle(m)} explain={MODES[s.config.mode].explain} />
             ))}
           </div>
           <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t-2 border-line pt-4">
@@ -268,6 +300,61 @@ function Dashboard({ s, run, turn, picks, toggle, onEnd, onQuit, onHelp, onBrief
   );
 }
 
+function BoardPanel({ s, meeting }: { s: GameState; meeting: boolean }) {
+  const b = s.board!;
+  const mrr = mrrOf(s);
+  const prog = Math.min(100, (mrr / b.target) * 100);
+  return (
+    <Frame title={meeting ? 'Board meeting this month' : 'Your board'} hot={meeting ? (mrr >= b.target ? 'accent' : 'fire') : undefined}>
+      <div className="grid gap-3 text-sm">
+        <div>
+          <div className="flex justify-between"><span className="text-dim">MRR target by month {b.deadline}</span><span className="num">{usd(mrr)} / {usd(b.target)}</span></div>
+          <Meter value={prog} label="Progress to the board's target" tone={prog >= 100 ? 'accent' : prog >= 70 ? 'warn' : 'danger'} />
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-dim">Strikes</span>
+          <span className="flex gap-1" aria-label={`${b.strikes} of ${PARAMS.board.strikesToFire} strikes`}>
+            {Array.from({ length: PARAMS.board.strikesToFire }, (_, i) => <span key={i} className={`h-3 w-6 ${i < b.strikes ? 'bg-danger' : 'bg-panel2'}`} />)}
+          </span>
+        </div>
+        <div>
+          <div className="flex justify-between"><span className="text-dim">Confidence: the chance they approve a big move</span><span className="num">{b.confidence}</span></div>
+          <Meter value={b.confidence} label="Board confidence" tone={b.confidence >= 60 ? 'accent' : b.confidence >= 35 ? 'warn' : 'danger'} />
+        </div>
+        {meeting && <p className={mrr >= b.target ? 'text-accent' : 'text-fire'}>{mrr >= b.target ? 'You are on target. Ending the month earns their trust.' : `You are ${usd(b.target - mrr)} short. Ending the month as you are gives you a strike.`}</p>}
+      </div>
+    </Frame>
+  );
+}
+
+function RivalPanel({ s }: { s: GameState }) {
+  const r = s.rival!;
+  const name = rivalName(s.seed);
+  const you = Math.round(s.quality);
+  const them = Math.round(r.quality);
+  return (
+    <Frame title={`Rival · ${name}`}>
+      {r.over ? (
+        <p className="text-sm text-accent">{r.outcome === 'dead' ? `${name} ran out of cash. The market is yours: +15% new customers.` : `${name} is out of the race. +15% new customers.`}</p>
+      ) : (
+        <div className="grid gap-2 text-sm">
+          <div className="num grid grid-cols-3 gap-2 text-center">
+            <div><div className="pix text-[10px] uppercase text-dim">Their MRR</div>{usd(mrrOf(r))}</div>
+            <div><div className="pix text-[10px] uppercase text-dim">Quality</div><span className={you >= them ? 'text-accent' : 'text-fire'}>{you}</span> vs {them}</div>
+            <div><div className="pix text-[10px] uppercase text-dim">Your share</div>x{s.competitionMult.toFixed(2)}</div>
+          </div>
+          <p className="text-xs text-dim">The better product wins more of the new signups. Your new customers are multiplied by your share.</p>
+        </div>
+      )}
+      {s.rivalNews.length > 0 && (
+        <ul className="mt-3 grid max-h-28 gap-1 overflow-y-auto border-t-2 border-line pt-2 text-xs text-dim">
+          {[...s.rivalNews].reverse().slice(0, 5).map((n) => <li key={n}>{n}</li>)}
+        </ul>
+      )}
+    </Frame>
+  );
+}
+
 function Row({ k, v }: { k: string; v: string }) {
   return (
     <li className="flex justify-between gap-3 border-b-2 border-line/50 py-1 last:border-0">
@@ -305,8 +392,9 @@ function previewLines(p: MovePreview): string[] {
   return lines;
 }
 
-function MoveCard({ s, id, index, picked, others, onToggle }: { s: GameState; id: MoveId; index: number; picked: boolean; others: MoveId[]; onToggle: () => void }) {
+function MoveCard({ s, id, index, picked, others, onToggle, explain }: { s: GameState; id: MoveId; index: number; picked: boolean; others: MoveId[]; onToggle: () => void; explain: boolean }) {
   const m = MOVES[id];
+  const vote = voteChance(s, id);
   const p = previewMove(s, id, others);
   const runwayDelta = p.after.runway - p.before.runway;
   const tone = !Number.isFinite(runwayDelta) || Math.abs(runwayDelta) < 0.05 ? 'text-dim' : runwayDelta > 0 ? 'text-accent' : 'text-fire';
@@ -327,6 +415,8 @@ function MoveCard({ s, id, index, picked, others, onToggle }: { s: GameState; id
         <div className={tone}>Runway {months(p.before.runway)} → {months(p.after.runway)}</div>
       </div>
       <div className="mt-2 text-[11px] italic text-dim">{m.lesson}</div>
+      {explain && <div className="mt-2 border-l-2 border-cyan pl-2 text-[11px] text-cyan">{MOVE_HINTS[id]}</div>}
+      {vote < 1 && <div className="pix mt-2 text-[10px] uppercase text-warn">Board vote · {Math.round(vote * 100)}% chance they approve</div>}
       {picked && <span className="pix absolute -right-1 -top-2 bg-accent px-1.5 text-[10px] uppercase text-ink">Picked</span>}
     </button>
   );
@@ -357,10 +447,10 @@ function MonthReport({ report, onClose }: { report: Report; onClose: () => void 
     }
   }
   const title = next.over
-    ? next.outcome === 'dead' ? `Month ${prev.month}: out of cash` : next.outcome === 'acquired' ? `Month ${prev.month}: you sold` : 'Month 36: you made it'
+    ? next.outcome === 'dead' ? `Month ${prev.month}: out of cash` : next.outcome === 'fired' ? `Month ${prev.month}: the board fired you` : next.outcome === 'acquired' ? `Month ${prev.month}: you sold` : 'Month 36: you made it'
     : `Month ${prev.month} report`;
   return (
-    <Modal title={title} kicker={next.over ? 'Game over' : 'End of month'} tone={next.over ? (next.outcome === 'dead' ? 'danger' : 'accent') : undefined}>
+    <Modal title={title} kicker={next.over ? 'Game over' : 'End of month'} tone={next.over ? (next.outcome === 'dead' || next.outcome === 'fired' ? 'danger' : 'accent') : undefined}>
       {raised && (
         <div className="mb-4 flex items-center gap-2" aria-hidden="true">
           {Array.from({ length: 8 }, (_, i) => <span key={i} className="rise" style={{ animationDelay: `${i * 60}ms` }}><SpriteIcon sprite={COIN} scale={3} /></span>)}

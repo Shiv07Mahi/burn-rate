@@ -113,7 +113,7 @@ if (games >= 10_000 && botArg === 'all' && modeArg === 'all') {
   const per = Object.fromEntries(modes.map((m) => {
     const rnd = report.find((r) => r.bot === 'random' && r.mode === m)!;
     const bal = report.find((r) => r.bot === 'balanced' && r.mode === m)!;
-    return [m, { randomReachedMonth36: r1(rnd.reachedMonth36), randomSoldEarly: r1(rnd.outcomes.acquired), randomMedianDeathMonth: rnd.medianDeathMonth, balancedAlive: r1(bal.survivalRate) }];
+    return [m, { randomAlive: r1(rnd.survivalRate), randomReachedMonth36: r1(rnd.reachedMonth36), randomSoldEarly: r1(rnd.outcomes.acquired), randomMedianDeathMonth: rnd.medianDeathMonth, balancedAlive: r1(bal.survivalRate) }];
   }));
   const stats = { games, from: startDate, ...per.medium, modes: per };
   writeFileSync('src/sim-stats.json', JSON.stringify(stats, null, 2) + '\n');

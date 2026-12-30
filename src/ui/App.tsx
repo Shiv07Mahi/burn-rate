@@ -1,5 +1,9 @@
 import { Suspense, lazy, useCallback, useEffect, useState, type ReactNode } from 'react';
-import { dailySeed, type Decision } from '../engine';
+import { DEFAULT_CONFIG, dailySeed, type Decision, type GameConfig } from '../engine';
+import { AccountModal } from './components/Account';
+import type { StartKind } from './components/ModePicker';
+import { startMusic, stopMusic, setMusicTheme } from './music';
+import { syncOnLoad, updateProgress, useAccount, useProgress } from './progress';
 import { HomeScreen } from './screens/Home';
 import { LeaderboardScreen } from './screens/Leaderboard';
 import { FLAME } from './pixel/sprites';
@@ -23,6 +27,40 @@ export function App() {
   const [route, setRoute] = useState<Route>(routeFromHash);
   const [run, setRun] = useState<SavedRun | null>(() => loadRun());
   const sound = useSound();
+  const progress = useProgress();
+  const account = useAccount();
+  const [accountOpen, setAccountOpen] = useState(false);
+
+  useEffect(() => {
+    void syncOnLoad();
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = progress.theme;
+    setMusicTheme(progress.theme);
+  }, [progress.theme]);
+
+  // Browsers only allow sound after a click, so a saved "music on" waits for the first one.
+  useEffect(() => {
+    if (!progress.music) return;
+    const go = () => startMusic(progress.theme);
+    window.addEventListener('pointerdown', go, { once: true });
+    return () => window.removeEventListener('pointerdown', go);
+  }, [progress.music, progress.theme]);
+
+  const toggleMusic = () => {
+    if (progress.music) stopMusic();
+    else startMusic(progress.theme);
+    updateProgress({ music: !progress.music });
+  };
+  const toggleTheme = () => {
+    const next = progress.theme === 'pixel' ? 'future' : 'pixel';
+    updateProgress({ theme: next });
+    if (progress.music) {
+      stopMusic();
+      startMusic(next);
+    }
+  };
 
   useEffect(() => {
     const on = () => setRoute(routeFromHash());
@@ -41,10 +79,10 @@ export function App() {
     window.scrollTo(0, 0);
   }, []);
 
-  const start = (mode: 'daily' | 'practice') => {
+  const start = (kind: StartKind, config: GameConfig = DEFAULT_CONFIG) => {
     const today = todayUtc();
-    const seed = mode === 'daily' ? dailySeed(today) : randomPracticeSeed();
-    const next: SavedRun = { seed, mode: mode === 'daily' && dailyDone(today) ? 'practice' : mode, decisions: [] };
+    const seed = kind === 'daily' ? dailySeed(today) : randomPracticeSeed();
+    const next: SavedRun = { seed, mode: kind === 'daily' && dailyDone(today, config.mode) ? 'practice' : kind, config, decisions: [] };
     saveRun(next);
     setRun(next);
     go('play');
@@ -77,13 +115,25 @@ export function App() {
             <span className="display text-xl tracking-wide">BURN<span className="text-fire">RATE</span></span>
           </button>
           <div className="flex items-center gap-1 sm:gap-2">
-            <NavLink onClick={() => (run ? go('play') : start('daily'))} active={route === 'play'}>{run ? 'Resume' : 'Play'}</NavLink>
+            <NavLink onClick={() => (run ? go('play') : go('home'))} active={route === 'play'}>{run ? 'Resume' : 'Play'}</NavLink>
             <NavLink onClick={() => go('leaderboard')} active={route === 'leaderboard'}>Board</NavLink>
             <NavLink onClick={() => go('engine')} active={route === 'engine'} className="hidden sm:inline-block">Engine</NavLink>
             <NavLink onClick={() => go('about')} active={route === 'about'}>About</NavLink>
-            <button onClick={() => setSound(!sound)} aria-pressed={sound} aria-label={sound ? 'Sound on' : 'Sound off'} title={sound ? 'Sound on' : 'Sound off'}
+            <button onClick={toggleTheme} aria-label={`Theme: ${progress.theme === 'pixel' ? 'Pixel' : 'Futuristic'}. Switch theme`} title="Switch theme" data-testid="theme-toggle"
               className="pix ml-1 bg-panel2 px-2 py-1 text-[10px] uppercase text-dim hover:text-fg">
-              {sound ? '♪ on' : '♪ off'}
+              {progress.theme === 'pixel' ? '▦ Pixel' : '◇ Future'}
+            </button>
+            <button onClick={toggleMusic} aria-pressed={progress.music} aria-label={progress.music ? 'Music on' : 'Music off'} title="Music" data-testid="music-toggle"
+              className={`pix bg-panel2 px-2 py-1 text-[10px] uppercase hover:text-fg ${progress.music ? 'text-accent' : 'text-dim'}`}>
+              ♫
+            </button>
+            <button onClick={() => setSound(!sound)} aria-pressed={sound} aria-label={sound ? 'Sound effects on' : 'Sound effects off'} title="Sound effects"
+              className={`pix bg-panel2 px-2 py-1 text-[10px] uppercase hover:text-fg ${sound ? 'text-accent' : 'text-dim'}`}>
+              ♪
+            </button>
+            <button onClick={() => setAccountOpen(true)} data-testid="account-open" title={account ? `Signed in as ${account.username}` : 'Sign in'}
+              className="pix bg-panel2 px-2 py-1 text-[10px] uppercase text-dim hover:text-fg">
+              {account ? account.username : 'Sign in'}
             </button>
           </div>
         </nav>
@@ -91,12 +141,13 @@ export function App() {
       <main id="main" className="mx-auto max-w-6xl px-4 py-6">
         <Suspense fallback={<p className="pix text-sm text-dim">Loading…</p>}>
           {route === 'home' && home}
-          {route === 'play' && (run ? <PlayScreen run={run} onDecide={decide} onQuit={quit} onLeaderboard={() => go('leaderboard')} onPractice={() => start('practice')} /> : home)}
+          {route === 'play' && (run ? <PlayScreen run={run} onDecide={decide} onQuit={quit} onLeaderboard={() => go('leaderboard')} onPractice={() => start('practice', { ...(run.config ?? DEFAULT_CONFIG) })} /> : home)}
           {route === 'leaderboard' && <LeaderboardScreen onHome={() => go('home')} />}
           {route === 'engine' && <EngineScreen />}
-          {route === 'about' && <AboutScreen onPlay={() => start('daily')} />}
+          {route === 'about' && <AboutScreen onPlay={() => go('home')} />}
         </Suspense>
       </main>
+      {accountOpen && <AccountModal onClose={() => setAccountOpen(false)} />}
       <Footer go={go} />
     </div>
   );

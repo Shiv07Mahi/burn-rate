@@ -1,0 +1,67 @@
+import { useState } from 'react';
+import { ERAS, ERA_IDS, MODES, MODE_IDS, dailyEra, type Era, type GameConfig, type Mode } from '../../engine';
+import { HARD_UNLOCK_PAYOUT, useProgress } from '../progress';
+import { dailyDone, todayUtc } from '../storage';
+import { usd } from '../format';
+import { Button } from './ui';
+
+export type StartKind = 'daily' | 'practice';
+
+export function ModePicker({ onStart }: { onStart: (kind: StartKind, config: GameConfig) => void }) {
+  const progress = useProgress();
+  const today = todayUtc();
+  const era = dailyEra(today);
+  const [mode, setMode] = useState<Mode>('medium');
+  const [practice, setPractice] = useState(false);
+  const [pEra, setPEra] = useState<Era>('normal');
+  const [rival, setRival] = useState(true);
+  const locked = (m: Mode) => m === 'hard' && !progress.hardUnlocked;
+  const done = dailyDone(today, mode);
+
+  return (
+    <div className="mode-picker" data-testid="mode-picker">
+      <div role="radiogroup" aria-label="Difficulty" className="grid grid-cols-3 gap-2">
+        {MODE_IDS.map((m) => (
+          <button key={m} role="radio" aria-checked={mode === m} disabled={locked(m)} onClick={() => setMode(m)} data-testid={`mode-${m}`}
+            className={`frame p-2 text-left text-sm ${mode === m ? 'frame-hot bg-panel2' : 'hover:bg-panel2'} ${locked(m) ? 'opacity-60' : ''}`}>
+            <div className="pix text-[10px] uppercase text-dim">{MODES[m].name}</div>
+            <div className="display text-lg leading-tight">{locked(m) ? '🔒 ' : ''}{MODES[m].title}</div>
+          </button>
+        ))}
+      </div>
+      <p className="mt-2 min-h-[2.5rem] text-sm text-fg/90">
+        {locked(mode) ? `Finish a Medium game with a payout of ${usd(HARD_UNLOCK_PAYOUT)} or more to unlock.` : MODES[mode].blurb}
+        {mode === 'hard' && !progress.hardUnlocked && ' '}
+      </p>
+      <p className="pix mt-1 text-[10px] uppercase text-dim">
+        Today's market: <span className={era === 'normal' ? 'text-fg' : era === 'boom' ? 'text-accent' : 'text-fire'}>{ERAS[era].name}</span>
+        {mode === 'hard' && !progress.hardUnlocked ? '' : ''}
+      </p>
+
+      <div className="mt-4 flex flex-wrap gap-3">
+        <Button onClick={() => onStart('daily', { mode, era, rival: false })} disabled={locked(mode)} testId="play-daily">
+          {done ? `Replay today's ${MODES[mode].name}` : `Play today's ${MODES[mode].name}`}
+        </Button>
+        <Button kind="ghost" onClick={() => setPractice((x) => !x)} testId="practice-options" aria-expanded={practice}>Practice ▾</Button>
+      </div>
+      {done && <p className="pix mt-2 text-[10px] uppercase text-dim">You finished today's {MODES[mode].name}. Replays are practice.</p>}
+
+      {practice && (
+        <div className="frame mt-4 grid gap-3 p-3 text-sm">
+          <label className="grid gap-1">
+            <span className="pix text-[10px] uppercase text-dim">Market era (made-up scenarios inspired by real periods)</span>
+            <select value={pEra} onChange={(e) => setPEra(e.target.value as Era)} className="bg-panel2 p-2" data-testid="era-select">
+              {ERA_IDS.map((e) => <option key={e} value={e}>{ERAS[e].name}</option>)}
+            </select>
+            <span className="text-xs text-dim">{ERAS[pEra].blurb}</span>
+          </label>
+          <label className="flex items-center gap-2">
+            <input type="checkbox" checked={rival} onChange={(e) => setRival(e.target.checked)} data-testid="rival-toggle" />
+            <span>Race a computer rival for the same customers</span>
+          </label>
+          <Button onClick={() => onStart('practice', { mode, era: pEra, rival })} disabled={locked(mode)} testId="play-practice">Start practice run</Button>
+        </div>
+      )}
+    </div>
+  );
+}

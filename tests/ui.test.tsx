@@ -14,6 +14,8 @@ describe('UI smoke test', () => {
   it('plays a practice game from the home screen to the end screen', async () => {
     render(<App />);
     localStorage.setItem('burnrate:briefed', '1');
+    fireEvent.click(screen.getByTestId('mode-easy'));
+    fireEvent.click(screen.getByTestId('practice-options'));
     fireEvent.click(screen.getByTestId('play-practice'));
     await screen.findByTestId('end-month', {}, { timeout: 10_000 });
     for (let guard = 0; guard < 400; guard++) {
@@ -27,7 +29,8 @@ describe('UI smoke test', () => {
         return false;
       };
       if (click('continue')) continue;
-      if (click('sheet-sign') || click('sheet-continue')) continue;
+      if (click('ask-send') || click('sheet-sign') || click('sheet-continue')) continue;
+      if (click('exit-decline')) continue;
       if (click('event-A') || click('event-ok')) continue;
       // Pick the first offered move, then end the month.
       const cards = screen.queryAllByRole('button', { pressed: false }).filter((b) => b.getAttribute('data-testid')?.startsWith('move-'));
@@ -37,7 +40,7 @@ describe('UI smoke test', () => {
       });
     }
     await screen.findByTestId('end-screen');
-    expect(screen.getByTestId('outcome').textContent).toMatch(/Out of cash|Acquired|Zombie|You made it/);
+    expect(screen.getByTestId('outcome').textContent).toMatch(/Out of cash|Acquired|Zombie|You made it|Fired/);
     expect(screen.getByTestId('share-text').textContent).toContain('Burn Rate');
   }, 60_000);
 });

@@ -1,10 +1,12 @@
-import type { Decision } from '../engine';
+import type { Decision, GameConfig, Mode as GameMode } from '../engine';
 
 export type Mode = 'daily' | 'practice';
 
 export interface SavedRun {
   seed: string;
   mode: Mode;
+  /** Missing on runs saved before modes existed: those are Medium, normal market. */
+  config?: GameConfig;
   decisions: Decision[];
 }
 
@@ -34,20 +36,22 @@ export function saveRun(run: SavedRun | null) {
   safe(() => (run ? localStorage.setItem(RUN_KEY, JSON.stringify(run)) : localStorage.removeItem(RUN_KEY)), undefined);
 }
 
-export const dailyDone = (date: string) => safe(() => localStorage.getItem(DONE_PREFIX + date) !== null, false);
-export const markDailyDone = (date: string) => safe(() => localStorage.setItem(DONE_PREFIX + date, '1'), undefined);
+// Medium keeps the original key, so a run from before modes still counts.
+const modeKey = (date: string, mode: GameMode) => (mode === 'medium' ? date : `${mode}:${date}`);
+export const dailyDone = (date: string, mode: GameMode = 'medium') => safe(() => localStorage.getItem(DONE_PREFIX + modeKey(date, mode)) !== null, false);
+export const markDailyDone = (date: string, mode: GameMode = 'medium') => safe(() => localStorage.setItem(DONE_PREFIX + modeKey(date, mode), '1'), undefined);
 
 export interface SubmittedInfo {
   rank: number;
   total: number;
   percentile: number;
 }
-export const loadSubmitted = (date: string): SubmittedInfo | null =>
+export const loadSubmitted = (date: string, mode: GameMode = 'medium'): SubmittedInfo | null =>
   safe(() => {
-    const raw = localStorage.getItem(SUBMITTED_PREFIX + date);
+    const raw = localStorage.getItem(SUBMITTED_PREFIX + modeKey(date, mode));
     return raw ? (JSON.parse(raw) as SubmittedInfo) : null;
   }, null);
-export const saveSubmitted = (date: string, info: SubmittedInfo) => safe(() => localStorage.setItem(SUBMITTED_PREFIX + date, JSON.stringify(info)), undefined);
+export const saveSubmitted = (date: string, info: SubmittedInfo, mode: GameMode = 'medium') => safe(() => localStorage.setItem(SUBMITTED_PREFIX + modeKey(date, mode), JSON.stringify(info)), undefined);
 
 export function deviceId(): string {
   return safe(() => {

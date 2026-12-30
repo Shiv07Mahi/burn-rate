@@ -6,6 +6,10 @@
 @import "@fontsource/jetbrains-mono/700.css";
 @import "@fontsource/inter/400.css";
 @import "@fontsource/inter/600.css";
+@import "@fontsource/chakra-petch/500.css";
+@import "@fontsource/chakra-petch/700.css";
+@import "@fontsource/space-grotesk/400.css";
+@import "@fontsource/space-grotesk/600.css";
 
 @theme {
   --color-ink: #0b0d1a;
@@ -101,4 +105,82 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
 
 @media (prefers-reduced-motion: reduce) {
   .shake, .rise, .blink, .spark { animation: none; }
+}
+
+/* Valuation duel slider */
+.duel-slider { appearance: none; height: 10px; background: var(--color-panel2); outline: none; }
+.duel-slider::-webkit-slider-thumb { appearance: none; width: 22px; height: 22px; background: var(--color-accent); cursor: pointer; box-shadow: 0 3px 0 0 rgba(0,0,0,.4); }
+.duel-slider::-moz-range-thumb { width: 22px; height: 22px; background: var(--color-accent); border: 0; cursor: pointer; }
+
+/* ---------- Futuristic theme ---------- */
+html[data-theme="future"] {
+  --color-ink: #04050d;
+  --color-panel: rgba(13, 18, 40, 0.72);
+  --color-panel2: rgba(30, 40, 84, 0.65);
+  --color-line: #233a6b;
+  --color-fg: #e8f4ff;
+  --color-dim: #8aa3c9;
+  --color-accent: #2ef2ff;
+  --color-fire: #ff3df0;
+  --color-warn: #ffe45e;
+  --color-danger: #ff4f7b;
+  --color-cyan: #9b8cff;
+  --color-violet: #c77dff;
+  --font-display: "Chakra Petch", ui-sans-serif, system-ui, sans-serif;
+  --font-pixel: "Chakra Petch", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+}
+html[data-theme="future"] body {
+  background:
+    radial-gradient(1200px 600px at 15% -10%, rgba(46, 242, 255, 0.14), transparent 60%),
+    radial-gradient(900px 500px at 100% 10%, rgba(255, 61, 240, 0.12), transparent 60%),
+    var(--color-ink);
+  background-attachment: fixed;
+}
+/* Perspective grid floor behind everything */
+html[data-theme="future"] body::before {
+  content: ""; position: fixed; inset: auto -50% -10% -50%; height: 55vh; z-index: -1; pointer-events: none;
+  background-image:
+    linear-gradient(rgba(46, 242, 255, 0.22) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(46, 242, 255, 0.22) 1px, transparent 1px);
+  background-size: 64px 64px;
+  transform: perspective(500px) rotateX(62deg);
+  transform-origin: bottom;
+  mask-image: linear-gradient(to top, black 10%, transparent 85%);
+  animation: gridrun 3.2s linear infinite;
+}
+@keyframes gridrun { to { background-position: 0 64px, 0 0; } }
+html[data-theme="future"] .bg-ink { background-color: transparent; }
+html[data-theme="future"] header.sticky { background: rgba(4, 5, 13, 0.7); border-bottom: 1px solid rgba(46, 242, 255, 0.25); }
+html[data-theme="future"] .frame {
+  border-radius: 14px;
+  background: linear-gradient(160deg, rgba(20, 28, 64, 0.78), rgba(8, 11, 28, 0.78));
+  backdrop-filter: blur(10px);
+  box-shadow: inset 0 0 0 1px rgba(46, 242, 255, 0.18), 0 10px 40px -18px rgba(46, 242, 255, 0.35);
+}
+html[data-theme="future"] .frame-hot { box-shadow: inset 0 0 0 1px var(--color-accent), 0 0 28px -6px rgba(46, 242, 255, 0.6); }
+html[data-theme="future"] .frame-fire { box-shadow: inset 0 0 0 1px var(--color-fire), 0 0 28px -6px rgba(255, 61, 240, 0.6); }
+html[data-theme="future"] .btn { border-radius: 10px; letter-spacing: 0.12em; font-weight: 700; transition: transform 120ms, box-shadow 200ms, filter 200ms; }
+html[data-theme="future"] .btn-primary { background: linear-gradient(90deg, #2ef2ff, #7a8cff); color: #04050d; box-shadow: 0 0 24px -4px rgba(46, 242, 255, 0.7); }
+html[data-theme="future"] .btn-primary:active { transform: scale(0.98); box-shadow: 0 0 12px -4px rgba(46, 242, 255, 0.7); }
+html[data-theme="future"] .btn-fire { background: linear-gradient(90deg, #ff3df0, #ff7a59); color: #04050d; box-shadow: 0 0 24px -4px rgba(255, 61, 240, 0.7); }
+html[data-theme="future"] .btn-fire:active { transform: scale(0.98); box-shadow: 0 0 12px -4px rgba(255, 61, 240, 0.7); }
+html[data-theme="future"] .btn-ghost { background: rgba(30, 40, 84, 0.5); box-shadow: inset 0 0 0 1px rgba(46, 242, 255, 0.3); }
+html[data-theme="future"] .btn-ghost:active { transform: scale(0.98); box-shadow: inset 0 0 0 1px rgba(46, 242, 255, 0.3); }
+/* Pixel art becomes a hologram */
+html[data-theme="future"] canvas.pixelated, html[data-theme="future"] img.pixelated {
+  filter: hue-rotate(185deg) saturate(1.5) brightness(1.08) drop-shadow(0 0 10px rgba(46, 242, 255, 0.45));
+}
+html[data-theme="future"] .scanlines::after {
+  background: repeating-linear-gradient(to bottom, rgba(46, 242, 255, 0.07) 0 1px, transparent 1px 4px);
+  mix-blend-mode: screen;
+  animation: holo 6s linear infinite;
+}
+@keyframes holo { to { background-position: 0 120px; } }
+html[data-theme="future"] .display { letter-spacing: 0.02em; text-shadow: 0 0 18px rgba(46, 242, 255, 0.35); }
+html[data-theme="future"] .duel-slider { border-radius: 999px; }
+html[data-theme="future"] .duel-slider::-webkit-slider-thumb { border-radius: 50%; box-shadow: 0 0 16px var(--color-accent); }
+html[data-theme="future"] .tip > .tip-body { background: rgba(8, 11, 28, 0.95); border-radius: 10px; border-color: rgba(46, 242, 255, 0.3); }
+@media (prefers-reduced-motion: reduce) {
+  html[data-theme="future"] body::before, html[data-theme="future"] .scanlines::after { animation: none; }
 }

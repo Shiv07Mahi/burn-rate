@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { MODES, MODE_IDS, type Mode } from '../../engine';
 import { fetchLeaderboard, type LeaderboardResponse } from '../api';
 import { Button, Eyebrow, Frame as Panel } from '../components/ui';
 import { SpriteIcon } from '../pixel/scenes';
@@ -6,10 +7,11 @@ import { TROPHY } from '../pixel/sprites';
 import { usd } from '../format';
 import { deviceId, todayUtc, yesterdayUtc } from '../storage';
 
-const OUTCOME_LABEL: Record<string, string> = { dead: 'Dead', acquired: 'Acquired', zombie: 'Zombie', survivor: 'Survived' };
+const OUTCOME_LABEL: Record<string, string> = { dead: 'Dead', acquired: 'Acquired', zombie: 'Zombie', survivor: 'Survived', fired: 'Fired' };
 
 export function LeaderboardScreen({ onHome }: { onHome: () => void }) {
   const [day, setDay] = useState<'today' | 'yesterday'>('today');
+  const [mode, setMode] = useState<Mode>('medium');
   const [data, setData] = useState<LeaderboardResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const date = day === 'today' ? todayUtc() : yesterdayUtc();
@@ -18,13 +20,13 @@ export function LeaderboardScreen({ onHome }: { onHome: () => void }) {
     let live = true;
     setData(null);
     setError(null);
-    fetchLeaderboard(date, deviceId())
+    fetchLeaderboard(date, deviceId(), mode)
       .then((d) => live && setData(d))
       .catch((e: Error) => live && setError(e.message));
     return () => {
       live = false;
     };
-  }, [date]);
+  }, [date, mode]);
 
   return (
     <div className="grid gap-5">
@@ -35,7 +37,16 @@ export function LeaderboardScreen({ onHome }: { onHome: () => void }) {
         <h1 className="display text-4xl">Leaderboard</h1>
       </div>
     </div>
-    <Panel title={`Board · ${date}`} right={
+    <div className="flex flex-wrap gap-2" role="group" aria-label="Difficulty">
+      {MODE_IDS.map((m) => (
+        <button key={m} onClick={() => setMode(m)} aria-pressed={mode === m} data-testid={`board-${m}`}
+          className={`frame px-3 py-2 text-left ${mode === m ? 'frame-hot bg-panel2' : 'hover:bg-panel2'}`}>
+          <span className="pix text-[10px] uppercase text-dim">{MODES[m].name}</span>{' '}
+          <span className="display">{MODES[m].title}</span>
+        </button>
+      ))}
+    </div>
+    <Panel title={`${MODES[mode].name} board · ${date}`} right={
       <div className="flex gap-1 text-sm" role="group" aria-label="Day">
         {(['today', 'yesterday'] as const).map((d) => (
           <button key={d} onClick={() => setDay(d)} aria-pressed={day === d} className={`pix px-2 py-1 text-[11px] uppercase ${day === d ? 'bg-panel2 text-accent' : 'text-dim'}`}>

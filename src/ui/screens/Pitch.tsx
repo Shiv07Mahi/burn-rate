@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { PARAMS, issueRound, type GameState, type TermSheet, type Turn } from '../../engine';
+import { PARAMS, issueRound, sheetsFor, type GameState, type TermSheet, type Turn } from '../../engine';
 import { CapTable } from '../components/CapTable';
 import { Button, Eyebrow, Frame } from '../components/ui';
 import { pct, usd } from '../format';
@@ -12,8 +12,61 @@ const TEMPLATE = {
   small: { name: 'Small and fast', blurb: 'Half the money at a lower price, but no option pool shuffle. You keep more of the company.' },
 } as const;
 
-export function PitchScreen({ s, turn, onChoose }: { s: GameState; turn: Turn; onChoose: (i: number) => void }) {
-  const sheets = turn.sheets ?? [];
+export function PitchScreen({ s, turn, onChoose }: { s: GameState; turn: Turn; onChoose: (i: number, ask?: number) => void }) {
+  const round = turn.round;
+  const [ask, setAsk] = useState<number | undefined>(undefined);
+  const [haggled, setHaggled] = useState(false);
+  const interested = round?.vcs.length ?? 0;
+  if (round && interested > 0 && !haggled) {
+    return <ValuationDuel s={s} turn={turn} onAsk={(a) => { setAsk(a); setHaggled(true); }} />;
+  }
+  return <Sheets s={s} turn={turn} ask={ask} onChoose={onChoose} />;
+}
+
+function ValuationDuel({ s, turn, onAsk }: { s: GameState; turn: Turn; onAsk: (ask: number | undefined) => void }) {
+  const round = turn.round!;
+  const arr = Math.max(1, round.arr);
+  const market = round.basePre / arr;
+  const maxMult = Math.min(60, Math.max(8, Math.ceil(market * 2.5)));
+  const [mult, setMult] = useState(() => Math.round(market * 10) / 10);
+  const value = Math.round(arr * mult);
+  const vsMarket = mult / market;
+  const read = vsMarket < 0.85 ? { t: 'Cheap. Every VC will say yes, and you give away more of the company than you need to.', c: 'text-warn' }
+    : vsMarket <= 1.05 ? { t: 'Around what the market pays. Most interested VCs should say yes.', c: 'text-accent' }
+    : vsMarket <= 1.25 ? { t: 'A stretch. Some VCs will walk. The ones who stay pay more.', c: 'text-warn' }
+    : { t: 'Bold. Expect most or all VCs to walk.', c: 'text-fire' };
+  return (
+    <Frame hot="accent">
+      <div className="flex items-start gap-4">
+        <SpriteIcon sprite={ICONS.briefcase} scale={5} />
+        <div>
+          <Eyebrow>{round.stageName} round · month {s.month} · valuation duel</Eyebrow>
+          <h1 className="display mt-1 text-3xl sm:text-4xl">{round.vcs.length} VC{round.vcs.length > 1 ? 's' : ''} want in. Name your price.</h1>
+        </div>
+      </div>
+      <p className="mt-3 max-w-3xl text-sm text-dim">
+        VCs price startups as a multiple of yearly revenue (ARR). Yours is <b className="num text-fg">{usd(arr)}</b>. Similar deals go for about <b className="num text-fg">{market.toFixed(1)}x</b>. Each VC has a top price you can't see. Ask above it and they walk. You get one shot.
+      </p>
+      <div className="mt-6">
+        <label htmlFor="ask" className="pix text-[11px] uppercase text-dim">Your ask: revenue multiple</label>
+        <div className="mt-2 flex items-center gap-4">
+          <input id="ask" type="range" min={1} max={maxMult} step={0.1} value={mult} onChange={(e) => setMult(Number(e.target.value))} className="duel-slider w-full" data-testid="ask-slider" />
+          <span className="num w-20 text-right text-2xl">{mult.toFixed(1)}x</span>
+        </div>
+        <div className="num mt-3 text-3xl">{usd(value)} <span className="text-base text-dim">pre-money</span></div>
+        <p className={`mt-2 text-sm ${read.c}`}>{read.t}</p>
+      </div>
+      <div className="mt-6 flex flex-wrap justify-end gap-4">
+        <Button kind="ghost" onClick={() => onAsk(undefined)} testId="ask-skip">Take their price</Button>
+        <Button onClick={() => onAsk(value)} testId="ask-send">Send my price ▸</Button>
+      </div>
+    </Frame>
+  );
+}
+
+function Sheets({ s, turn, ask, onChoose }: { s: GameState; turn: Turn; ask?: number; onChoose: (i: number, ask?: number) => void }) {
+  const sheets = turn.round && ask !== undefined ? sheetsFor(s, turn.round, ask) : turn.sheets ?? [];
+  const walked = ask !== undefined && sheets.length === 0;
   const [selected, setSelected] = useState<number | null>(sheets.length ? 0 : null);
   const after = selected !== null ? capAfter(s, sheets[selected]) : null;
   return (
@@ -23,7 +76,8 @@ export function PitchScreen({ s, turn, onChoose }: { s: GameState; turn: Turn; o
           <SpriteIcon sprite={ICONS.briefcase} scale={5} />
           <div>
             <Eyebrow>{turn.stageName} round · month {s.month}</Eyebrow>
-            <h1 className="display mt-1 text-3xl sm:text-4xl">{sheets.length ? `${sheets.length} term sheet${sheets.length > 1 ? 's' : ''} on the table` : 'Every investor passed'}</h1>
+            <h1 className="display mt-1 text-3xl sm:text-4xl">{sheets.length ? `${sheets.length} term sheet${sheets.length > 1 ? 's' : ''} on the table` : walked ? 'You asked too much. Every VC walked.' : 'Every investor passed'}</h1>
+            {ask !== undefined && sheets.length > 0 && <p className="mt-1 text-sm text-accent">{sheets.length} of {turn.round!.vcs.length} said yes to {usd(ask)}.</p>}
           </div>
         </div>
         <ul className="mt-4 grid gap-1 text-sm">
@@ -33,8 +87,8 @@ export function PitchScreen({ s, turn, onChoose }: { s: GameState; turn: Turn; o
         </ul>
         {sheets.length === 0 && (
           <div className="mt-5">
-            <p className="text-sm text-dim">A failed round makes the next one harder. Every investor now prices in a 10% signal penalty, and you wait {PARAMS.fundraise.cooldownMonths} months before you can pitch again.</p>
-            <Button onClick={() => onChoose(-1)} className="mt-4" testId="sheet-continue">Back to the company</Button>
+            <p className="text-sm text-dim">{walked ? `No money this time, and the team took it hard. You wait ${PARAMS.fundraise.cooldownMonths} months before you can pitch again.` : `A failed round makes the next one harder. Every investor now prices in a 10% signal penalty, and you wait ${PARAMS.fundraise.cooldownMonths} months before you can pitch again.`}</p>
+            <Button onClick={() => onChoose(-1, ask)} className="mt-4" testId="sheet-continue">Back to the company</Button>
           </div>
         )}
       </Frame>
@@ -42,6 +96,7 @@ export function PitchScreen({ s, turn, onChoose }: { s: GameState; turn: Turn; o
       {sheets.length > 0 && (
         <>
           <p className="max-w-3xl text-sm text-dim">
+            <b className="text-fg">Signing adds a board seat.</b> The lead investor sets an MRR target for the next 6 months. Miss it twice and they can fire you.{' '}
             <b className="text-fg">How to read these:</b> raise is the cash you get. Pre-money is what they say the company is worth before their cash goes in. Watch your stake after: every sheet shrinks it, and the option pool top-up comes out of your share, not theirs.
           </p>
           <div className="grid gap-4 md:grid-cols-3">
@@ -70,8 +125,8 @@ export function PitchScreen({ s, turn, onChoose }: { s: GameState; turn: Turn; o
             </Frame>
           </div>
           <div className="flex flex-wrap justify-end gap-4">
-            <Button kind="ghost" onClick={() => onChoose(-1)} testId="sheet-walk">Walk away</Button>
-            <Button onClick={() => selected !== null && onChoose(selected)} disabled={selected === null} testId="sheet-sign">
+            <Button kind="ghost" onClick={() => onChoose(-1, ask)} testId="sheet-walk">Walk away</Button>
+            <Button onClick={() => selected !== null && onChoose(selected, ask)} disabled={selected === null} testId="sheet-sign">
               Sign {selected !== null ? TEMPLATE[sheets[selected].template].name.toLowerCase() : ''} ▸
             </Button>
           </div>

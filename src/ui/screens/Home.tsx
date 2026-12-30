@@ -6,16 +6,17 @@ import { Button, Eyebrow, Frame } from '../components/ui';
 import { months, usd } from '../format';
 import { HeroScene, SpriteIcon } from '../pixel/scenes';
 import { COIN, FLAME, ICONS, SWEAT } from '../pixel/sprites';
-import { dailyDone, deviceId, todayUtc, type SavedRun } from '../storage';
+import { deviceId, todayUtc, type SavedRun } from '../storage';
 import type { Route } from '../App';
+import { ModePicker, type StartKind } from '../components/ModePicker';
+import type { GameConfig } from '../../engine';
 
 export function HomeScreen({ onStart, run, onResume, onGo }: {
-  onStart: (m: 'daily' | 'practice') => void; run: SavedRun | null; onResume: () => void; onGo: (r: Route) => void;
+  onStart: (kind: StartKind, config: GameConfig) => void; run: SavedRun | null; onResume: () => void; onGo: (r: Route) => void;
 }) {
   const today = todayUtc();
   const s = useMemo(() => newGame(dailySeed(today)), [today]);
   const runway = runwayMonths(s.cash, monthMath(s, 0).runwayBurn);
-  const done = dailyDone(today);
   const [top, setTop] = useState<LeaderRow[] | null>(null);
 
   useEffect(() => {
@@ -43,16 +44,14 @@ export function HomeScreen({ onStart, run, onResume, onGo }: {
             <p className="mt-5 max-w-md text-base text-fg/90 sm:text-lg" style={{ textShadow: '2px 2px 0 #0b0d1a' }}>
               36 months. Two moves a month. Real cash flow, real cap tables, real dilution. Everyone gets the same company today.
             </p>
-            <div className="mt-8 flex flex-wrap gap-4">
-              {resumable ? (
+            {resumable && (
+              <div className="mt-6">
                 <Button onClick={onResume} testId="resume">Resume · month {run!.decisions.length + 1}</Button>
-              ) : (
-                <Button onClick={() => onStart('daily')} testId="play-daily">{done ? "Replay today's company" : "Play today's company"}</Button>
-              )}
-              {resumable && <Button kind="ghost" onClick={() => onStart('daily')} testId="play-daily">{done ? "Replay today's" : "New daily run"}</Button>}
-              <Button kind="ghost" onClick={() => onStart('practice')} testId="play-practice">Practice run</Button>
+              </div>
+            )}
+            <div className="frame mt-6 bg-panel/90 p-4">
+              <ModePicker onStart={onStart} />
             </div>
-            {done && <p className="pix mt-3 text-[11px] uppercase text-dim">You finished today's run. Replays are practice.</p>}
           </div>
           <Frame className="bg-panel/95" title={<span>Today's company · <span className="num normal-case">{today}</span></span>}>
             <div className="display text-3xl">{s.company.name}</div>
