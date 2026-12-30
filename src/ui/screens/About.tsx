@@ -16,7 +16,7 @@ const INSIDE: Array<{ n: string; title: string; text: string; sprite: Sprite }> 
 const DATA: Array<[string, string]> = [
   ['No trusted scores', 'The browser sends moves, never a score. The server replays the game with the same engine and computes the result itself.'],
   ['Seeded luck', 'Every random draw comes from a stream keyed by the day, its purpose and the month. A different move in month 7 never changes your luck in month 8.'],
-  ['Balanced by simulation', `Six bots play ${stats.games.toLocaleString('en-US')} games each per balance pass. Every tunable number lives in one file.`],
+  ['Balanced by simulation', `Six bots play ${stats.games.toLocaleString('en-US')} games each on every mode per balance pass. Every tunable number lives in one file.`],
   ['Every formula public', 'Cash flow, unit economics, valuation, dilution and the exit waterfall are all on the engine page, with live values.'],
 ];
 
@@ -54,7 +54,7 @@ export function AboutScreen({ onPlay }: { onPlay: () => void }) {
           ['36', 'months'],
           ['3', 'kinds of term sheet'],
           [stats.games.toLocaleString('en-US'), 'simulated founders'],
-          [`${stats.randomReachedMonth36}%`, 'of random founders reach month 36'],
+          [`${stats.randomAlive}%`, 'of random founders on Medium avoid going broke'],
         ].map(([n, l]) => (
           <div key={l} className="border-l-4 border-line pl-3">
             <div className="display text-4xl">{n}</div>

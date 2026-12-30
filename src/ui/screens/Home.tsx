@@ -83,7 +83,7 @@ export function HomeScreen({ onStart, run, onResume, onGo }: {
 
       {/* Stat strip */}
       <section className="grid grid-cols-2 gap-6 sm:grid-cols-4">
-        <Big n={`${stats.randomReachedMonth36}%`} label={`of ${stats.games.toLocaleString('en-US')} random founders reached month 36`} tone="text-fire" />
+        <Big n={`${stats.randomAlive}%`} label={`of ${stats.games.toLocaleString('en-US')} random founders on Medium didn't go broke`} tone="text-fire" />
         <Big n={String(MOVE_IDS.length)} label="moves, from hiring to venture debt" />
         <Big n={String(EVENTS.length)} label="things that can go wrong, or right" />
         <Big n="36" label="months to survive, one turn each" tone="text-accent" />

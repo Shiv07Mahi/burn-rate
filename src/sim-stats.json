@@ -1,8 +1,32 @@
 {
   "games": 10000,
   "from": "2027-01-01",
-  "randomReachedMonth36": 9.4,
-  "randomSoldEarly": 2.5,
+  "randomAlive": 14.1,
+  "randomReachedMonth36": 1.6,
+  "randomSoldEarly": 7.4,
   "randomMedianDeathMonth": 12,
-  "balancedAlive": 42.4
+  "balancedAlive": 50.8,
+  "modes": {
+    "easy": {
+      "randomAlive": 54.9,
+      "randomReachedMonth36": 11.5,
+      "randomSoldEarly": 31.6,
+      "randomMedianDeathMonth": 22,
+      "balancedAlive": 97.9
+    },
+    "medium": {
+      "randomAlive": 14.1,
+      "randomReachedMonth36": 1.6,
+      "randomSoldEarly": 7.4,
+      "randomMedianDeathMonth": 12,
+      "balancedAlive": 50.8
+    },
+    "hard": {
+      "randomAlive": 0.3,
+      "randomReachedMonth36": 0,
+      "randomSoldEarly": 0.2,
+      "randomMedianDeathMonth": 10,
+      "balancedAlive": 11.3
+    }
+  }
 }
