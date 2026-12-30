@@ -11,13 +11,28 @@ import { startMusic, stopMusic, setMusicTheme } from './music';
 import { THEMES, THEME_INFO, syncOnLoad, updateProgress, useAccount, useProgress, type Theme } from './progress';
 import { dailyDone, loadRun, randomPracticeSeed, saveRun, todayUtc, type SavedRun } from './storage';
 
-const PlayScreen = lazy(() => import('./screens/Play').then((m) => ({ default: m.PlayScreen })));
-const EngineScreen = lazy(() => import('./screens/How').then((m) => ({ default: m.HowScreen })));
-const AboutScreen = lazy(() => import('./screens/About').then((m) => ({ default: m.AboutScreen })));
-const HistoryScreen = lazy(() => import('./screens/History').then((m) => ({ default: m.HistoryScreen })));
-const MechanicsScreen = lazy(() => import('./screens/Mechanics').then((m) => ({ default: m.MechanicsScreen })));
-const GuideScreen = lazy(() => import('./screens/Guide').then((m) => ({ default: m.GuideScreen })));
-const ExpertScreen = lazy(() => import('./screens/Expert').then((m) => ({ default: m.ExpertScreen })));
+// After a new deploy, an open page can ask for a screen file that no longer exists.
+// Reload once to pick up the new files instead of showing a blank page.
+const load = <T,>(f: () => Promise<T>) => () =>
+  f().then((m) => {
+    sessionStorage.removeItem('burnrate:reloaded');
+    return m;
+  }, (err) => {
+    const key = 'burnrate:reloaded';
+    if (!sessionStorage.getItem(key)) {
+      sessionStorage.setItem(key, '1');
+      window.location.reload();
+      return new Promise<T>(() => {});
+    }
+    throw err;
+  });
+const PlayScreen = lazy(load(() => import('./screens/Play').then((m) => ({ default: m.PlayScreen }))));
+const EngineScreen = lazy(load(() => import('./screens/How').then((m) => ({ default: m.HowScreen }))));
+const AboutScreen = lazy(load(() => import('./screens/About').then((m) => ({ default: m.AboutScreen }))));
+const HistoryScreen = lazy(load(() => import('./screens/History').then((m) => ({ default: m.HistoryScreen }))));
+const MechanicsScreen = lazy(load(() => import('./screens/Mechanics').then((m) => ({ default: m.MechanicsScreen }))));
+const GuideScreen = lazy(load(() => import('./screens/Guide').then((m) => ({ default: m.GuideScreen }))));
+const ExpertScreen = lazy(load(() => import('./screens/Expert').then((m) => ({ default: m.ExpertScreen }))));
 
 export type Route = 'home' | 'play' | 'history' | 'engine' | 'mechanics' | 'guide' | 'about' | 'expert';
 const ROUTES: Route[] = ['play', 'history', 'engine', 'mechanics', 'guide', 'about', 'expert'];

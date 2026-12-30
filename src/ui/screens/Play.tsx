@@ -115,7 +115,12 @@ function TurnView({ s, run, onCommit, onQuit, blocked, onHelp, onBriefing }: {
       const n = Number(e.key);
       if (n >= 1 && n <= turn.offers.length) toggle(turn.offers[n - 1]);
       if (e.key === '?') onHelp();
-      if (e.key === 'Enter' && !(e.target instanceof HTMLButtonElement)) end();
+      if (e.key === 'Enter') {
+        // Enter ends the month, also when a move card has focus, as the hint says.
+        const onCard = e.target instanceof HTMLElement && !!e.target.closest('[data-testid^="move-"]');
+        if (onCard) e.preventDefault();
+        if (onCard || !(e.target instanceof HTMLButtonElement)) end();
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -472,7 +477,7 @@ function MonthReport({ report, onClose }: { report: Report; onClose: () => void 
   const items: Array<[string, string, string, boolean | null]> = rec
     ? [
         ['Cash', usd(rec.cashStart), usd(rec.cashEnd), rec.cashEnd >= rec.cashStart],
-        ['MRR', usd(prevRec ? prevRec.mrr : rec.mrr), usd(mrrOf(next)), mrrOf(next) >= (prevRec ? prevRec.mrr : rec.mrr)],
+        ['MRR', usd(mrrOf(prev)), usd(mrrOf(next)), mrrOf(next) >= mrrOf(prev)],
         ['Customers', String(Math.round(prev.customers)), String(Math.round(next.customers)), next.customers >= prev.customers],
         ['Quality', String(Math.round(prev.quality)), String(Math.round(next.quality)), next.quality >= prev.quality],
         ['Morale', String(prev.morale), String(next.morale), next.morale >= prev.morale],
