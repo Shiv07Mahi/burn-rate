@@ -209,6 +209,10 @@ function Dashboard({ s, run, turn, picks, toggle, onEnd, onQuit, onHelp, onBrief
   const mrrT = useTween(mrr);
   const moraleTone = s.morale >= 70 ? 'accent' : s.morale >= 40 ? 'warn' : 'danger';
   const statuses = statusChips(s);
+  // On phones, each new month starts back at the top, so the stats and cards are in view.
+  useEffect(() => {
+    if (s.month > 1 && window.innerWidth < 1024) window.scrollTo({ top: 0 });
+  }, [s.month]);
 
   return (
     <div className="grid gap-5 pb-24 lg:pb-0">
