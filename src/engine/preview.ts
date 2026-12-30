@@ -19,10 +19,12 @@ export function project(s: GameState, moves: MoveId[] = []): Projection {
   x.log = [];
   for (const m of moves) if (MOVES[m].eligible(x)) MOVES[m].apply(x);
   const m = monthMath(x, 0);
+  // A one-off cost comes out of cash once; it is not part of the monthly burn.
+  const oneOff = x.oneOffs;
   return {
     netBurn: m.netBurn,
     runwayBurn: m.runwayBurn,
-    runway: runwayMonths(x.cash + x.raisedThisMonth, m.runwayBurn),
+    runway: runwayMonths(x.cash + x.raisedThisMonth - oneOff, m.runwayBurn - oneOff),
     newCustomers: m.newTotal,
     churn: m.churn,
     mrr: m.mrr,
