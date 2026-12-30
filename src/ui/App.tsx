@@ -1,4 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Analytics } from '@vercel/analytics/react';
 import { DEFAULT_CONFIG, dailySeed, isConfig, isoWeek, playGame, weeklyConfig, weeklySeed, type Decision, type GameConfig } from '../engine';
 import { FeedbackModal } from './components/Feedback';
 import { AccountModal } from './components/Account';
@@ -279,6 +280,7 @@ export function App() {
           ctx={{ page: route, theme: progress.theme, mode: route === 'play' && run ? (run.config ?? DEFAULT_CONFIG).mode : undefined, month: route === 'play' && run ? run.decisions.length + 1 : undefined }} />
       )}
       <Footer go={go} onFeedback={() => setFeedbackOpen(true)} />
+      <Analytics />
     </div>
   );
 }
