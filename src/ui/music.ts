@@ -68,8 +68,6 @@ function play(c: AudioContext, out: AudioNode, h: Hit, t: number) {
     pixel: { lead: 'square', arp: 'square', bass: 'triangle' },
     future: { lead: 'sawtooth', arp: 'sawtooth', bass: 'sine' },
     terminal: { lead: 'square', arp: 'triangle', bass: 'square' },
-    ledger: { lead: 'triangle', arp: 'sine', bass: 'sine' },
-    blueprint: { lead: 'triangle', arp: 'square', bass: 'triangle' },
   };
   const v = VOICES[theme] ?? VOICES.pixel;
   o.type = h.voice === 'bass' ? v.bass : h.voice === 'arp' ? v.arp : v.lead;

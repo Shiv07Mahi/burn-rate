@@ -11,6 +11,21 @@ beforeAll(() => {
 });
 
 describe('UI smoke test', () => {
+  it('shows the 5-step tutorial on the first page load, once', () => {
+    localStorage.clear();
+    const { unmount } = render(<App />);
+    expect(screen.getByRole('dialog', { name: 'How to play' })).toBeTruthy();
+    for (let i = 0; i < 4; i++) fireEvent.click(screen.getByTestId('briefing-next'));
+    expect(screen.getByText('Pick your look')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('briefing-next'));
+    expect(screen.queryByRole('dialog', { name: 'How to play' })).toBeNull();
+    unmount();
+    render(<App />);
+    expect(screen.queryByRole('dialog', { name: 'How to play' })).toBeNull();
+    localStorage.clear();
+    document.body.innerHTML = '';
+  });
+
   it('plays a practice game from the home screen to the end screen', async () => {
     render(<App />);
     localStorage.setItem('burnrate:briefed', '1');

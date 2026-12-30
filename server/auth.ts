@@ -13,7 +13,7 @@ export interface KV {
   allow(bucket: string, limit: number, windowSeconds: number): Promise<boolean>;
 }
 
-export const THEMES = ['pixel', 'future', 'terminal', 'ledger', 'blueprint'] as const;
+export const THEMES = ['pixel', 'future', 'terminal'] as const;
 export type Theme = (typeof THEMES)[number];
 
 /** One finished run, as kept in your history. */

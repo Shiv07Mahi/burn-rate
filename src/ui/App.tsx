@@ -1,6 +1,7 @@
 import { Suspense, lazy, useCallback, useEffect, useState, type ReactNode } from 'react';
 import { DEFAULT_CONFIG, dailySeed, isConfig, isoWeek, weeklyConfig, weeklySeed, type Decision, type GameConfig } from '../engine';
 import { AccountModal } from './components/Account';
+import { Briefing, markBriefed, wasBriefed } from './components/Learn';
 import type { StartKind } from './components/ModePicker';
 import { HomeScreen } from './screens/Home';
 import { FLAME } from './pixel/sprites';
@@ -58,6 +59,8 @@ export function App() {
   const progress = useProgress();
   const account = useAccount();
   const [accountOpen, setAccountOpen] = useState(false);
+  // The 5-step tutorial shows once, on the first page load.
+  const [tutorial, setTutorial] = useState(() => !wasBriefed());
 
   useEffect(() => {
     void syncOnLoad();
@@ -200,6 +203,7 @@ export function App() {
           {route === 'expert' && <ExpertScreen onPlay={() => go('home')} />}
         </Suspense>
       </main>
+      {tutorial && <Briefing onDone={() => { markBriefed(); setTutorial(false); }} />}
       {accountOpen && <AccountModal onClose={() => setAccountOpen(false)} />}
       <Footer go={go} />
     </div>

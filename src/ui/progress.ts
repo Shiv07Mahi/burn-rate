@@ -3,14 +3,12 @@
 import { useSyncExternalStore } from 'react';
 import { PARAMS, type Decision, type GameConfig, type Mode } from '../engine';
 
-export const THEMES = ['pixel', 'future', 'terminal', 'ledger', 'blueprint'] as const;
+export const THEMES = ['pixel', 'future', 'terminal'] as const;
 export type Theme = (typeof THEMES)[number];
 export const THEME_INFO: Record<Theme, { name: string; blurb: string }> = {
   pixel: { name: 'Pixel', blurb: 'Hand-drawn pixel art at night. The default.' },
   future: { name: 'Futuristic', blurb: 'Neon holograms on a moving grid.' },
   terminal: { name: 'Terminal', blurb: 'Green phosphor on a 1980s trading screen.' },
-  ledger: { name: 'Ledger', blurb: 'Salmon paper and serif type, like a financial newspaper. A light theme.' },
-  blueprint: { name: 'Blueprint', blurb: 'White lines on engineering blue.' },
 };
 
 export type RunKind = 'daily' | 'practice' | 'weekly' | 'challenge';
@@ -78,8 +76,11 @@ const write = (k: string, v: unknown) => {
   }
 };
 
+/** A theme that no longer exists falls back to Pixel. */
+const validTheme = (p: Progress): Progress => ((THEMES as readonly string[]).includes(p.theme) ? p : { ...p, theme: 'pixel' });
+
 let state: State = {
-  progress: read<Progress>(PKEY, EMPTY),
+  progress: validTheme(read<Progress>(PKEY, EMPTY)),
   account: (() => {
     const a = read<Partial<Account>>(AKEY, {});
     return a.username && a.token ? (a as Account) : null;

@@ -4,7 +4,7 @@ import {
   playGame, previewMove, project, qualityMult, ramped, resolve, type Choice, type Decision, type GameState, type MoveId, type MovePreview, type Turn,
 } from '../../engine';
 import { CashChart } from '../components/Charts';
-import { Advisor, Briefing, Glossary, MOVE_HINTS } from '../components/Learn';
+import { Advisor, Briefing, Glossary, MOVE_HINTS, markBriefed } from '../components/Learn';
 import { Button, Frame, Fuse, Meter, Modal, MonthPips, Num, useTween } from '../components/ui';
 import { months, pct, usd } from '../format';
 import { OfficeScene, SpriteIcon } from '../pixel/scenes';
@@ -20,22 +20,13 @@ interface Report {
   previews: Array<{ id: MoveId; p: MovePreview }>;
 }
 
-const briefedKey = 'burnrate:briefed';
-const wasBriefed = () => {
-  try {
-    return localStorage.getItem(briefedKey) === '1';
-  } catch {
-    return true;
-  }
-};
-
 export function PlayScreen({ run, onDecide, onQuit, onHistory, onPractice, onExpert }: {
   run: SavedRun; onDecide: (d: Decision) => void; onQuit: () => void; onHistory: () => void; onPractice: () => void; onExpert: () => void;
 }) {
   const played = useMemo(() => playGame(run.seed, run.decisions, run.config ?? DEFAULT_CONFIG), [run]);
   const s = played.final;
   const [report, setReport] = useState<Report | null>(null);
-  const [briefing, setBriefing] = useState(() => !wasBriefed() && run.decisions.length === 0);
+  const [briefing, setBriefing] = useState(false);
   const [glossary, setGlossary] = useState(false);
   const [card, setCard] = useState<string | null>(null);
   useEffect(() => {
@@ -59,11 +50,7 @@ export function PlayScreen({ run, onDecide, onQuit, onHistory, onPractice, onExp
   };
 
   const endBriefing = () => {
-    try {
-      localStorage.setItem(briefedKey, '1');
-    } catch {
-      /* ignore */
-    }
+    markBriefed();
     setBriefing(false);
   };
 
@@ -325,7 +312,7 @@ function Dashboard({ s, run, turn, picks, toggle, onEnd, onQuit, onHelp, onBrief
       </details>
 
       <div className="flex flex-wrap justify-between gap-3">
-        <button onClick={onBriefing} className="pix text-[10px] uppercase text-dim hover:text-cyan">Replay the briefing</button>
+        <button onClick={onBriefing} className="pix text-[10px] uppercase text-dim hover:text-cyan">How to play</button>
         <button onClick={onQuit} className="pix text-[10px] uppercase text-dim hover:text-danger">Abandon run</button>
       </div>
     </div>

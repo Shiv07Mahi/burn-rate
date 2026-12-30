@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { advise, type GameState, type Turn } from '../../engine';
-import { FLAME, FOUNDER, ICONS, SWEAT, COIN } from '../pixel/sprites';
+import { FLAME, FOUNDER, ICONS } from '../pixel/sprites';
 import { SpriteIcon } from '../pixel/scenes';
 import { Button, Modal } from './ui';
 
@@ -42,26 +42,26 @@ export const GLOSSARY: Array<[string, string]> = [
   ['VC personality', 'Patient VCs pay fair and forgive a short runway. Sharks say yes often but pay less. Hype chasers pay up for fast growth.'],
 ];
 
-/** When each move tends to be a good idea. Easy mode shows these on every card. */
+/** When each move tends to be a good idea, in plain words. Easy mode shows these on every card. */
 export const MOVE_HINTS: Record<string, string> = {
-  hire_engineer: 'Good when quality is near or below the market bar and you have 12+ months of runway.',
-  hire_rep: 'Good when LTV : CAC is above 3 and you can afford 2 months before the rep pays off.',
-  hire_marketer: 'Good when you already spend on ads. It makes every ad dollar go further.',
-  boost_ads: 'Good when a customer is worth well over 3x what it costs to win one. Bad when runway is short.',
-  cut_ads: 'Good when runway is under 9 months or ads cost more than customers are worth.',
-  raise_price: 'Good early, when the price is still low. Expect a short churn spike.',
-  cut_price: 'Good when growth has stalled after price rises. It trades revenue per customer for volume.',
-  annual_plans: 'Good when cash is tight. Customers pay a year up front, so cash comes in now.',
-  ship_feature: 'Good when quality is falling behind the market. Pays off after 2 months.',
-  cs_push: 'Good when churn is high. Keeping a customer is cheaper than winning a new one.',
-  enterprise: 'A 40% bet on one big customer. Good once MRR passes $10k and you can wait 3 months.',
-  partnership: 'Good almost any time you can afford it. Free customers every month, forever.',
-  cut_salaries: 'Only when runway is under 6 months. Morale drops every month it lasts.',
-  layoff: 'Only when runway is short and a hire has not paid off. Morale takes a big hit.',
-  venture_debt: 'Good to stretch runway to the next round. It has to be paid back, with interest.',
-  pitch: 'Good when MRR and growth clear the bar. Raise with 6+ months of runway so you are not desperate.',
-  pivot: 'A last big swing when growth has stalled or the product is far behind the market. Once per game.',
-  restore_salaries: 'Good before your co-founder runs out of patience, or once you have raised money.',
+  hire_engineer: 'Makes the product better, so fewer customers leave. Good when you have a year or more of cash.',
+  hire_rep: 'Brings in more customers every month after a 2-month start. Good when you have 12+ months of cash.',
+  hire_marketer: 'Makes your ads cheaper. Only useful if you already buy ads.',
+  boost_ads: 'Buys more customers, but each one costs more the more you spend. Skip it when cash is short.',
+  cut_ads: 'Saves money fast. Good when you have under 9 months of cash left.',
+  raise_price: 'More money from every customer. A few will leave for 2 months. Good early on.',
+  cut_price: 'More new customers, less money from each. Good when growth has stalled.',
+  annual_plans: 'Some customers pay a whole year up front, so cash comes in now. Good when cash is tight.',
+  ship_feature: 'A big product boost in 2 months. Good when the product is falling behind.',
+  cs_push: 'Fewer customers cancel for 6 months. Keeping a customer is cheaper than finding a new one.',
+  enterprise: 'A 40% chance of landing one huge customer in 3 months. Try it once you earn $10k+ a month.',
+  partnership: 'Free extra customers every month, forever. Good almost any time you can afford it.',
+  cut_salaries: 'The founders stop paying themselves. Saves money, but the team gets unhappy. Only when cash is very short.',
+  layoff: 'Lets the newest hire go. Saves money, but the team takes it badly. Only when cash is short.',
+  venture_debt: 'A $150k loan you pay back over 2 years, with interest. Good to reach your next investor round.',
+  pitch: 'Ask investors for money. Do it when growth looks good and you still have 6+ months of cash.',
+  pivot: 'Start over in a new market. You lose customers but grow faster after. Once per game.',
+  restore_salaries: 'The founders get paid again. Do it before your co-founder runs out of patience.',
 };
 
 export function Glossary({ onClose }: { onClose: () => void }) {
@@ -80,13 +80,28 @@ export function Glossary({ onClose }: { onClose: () => void }) {
   );
 }
 
+export const briefedKey = 'burnrate:briefed';
+export const wasBriefed = () => {
+  try {
+    return localStorage.getItem(briefedKey) === '1';
+  } catch {
+    return true;
+  }
+};
+export const markBriefed = () => {
+  try {
+    localStorage.setItem(briefedKey, '1');
+  } catch {
+    /* private mode */
+  }
+};
+
 const STEPS = [
-  { sprite: FOUNDER[0], title: 'You are the founder', text: 'You run a small software company. You have cash in the bank and bills every month. Last 36 months, then sell or value the company for as much as you can.' },
-  { sprite: FLAME[0], title: 'The fuse is your runway', text: 'Runway is cash divided by monthly burn: the months you have left. It turns yellow under 12 months and red under 6. If it hits zero, you are out.' },
-  { sprite: ICONS.hire, title: 'Up to two moves a month', text: 'Each month you get 4 cards and play up to 2. Every card shows what it will do to your burn and runway before you commit. Keys 1 to 4 pick, Enter ends the month.' },
-  { sprite: SWEAT, title: 'Things will go wrong', text: 'Random events hit: an engineer quits, a rival copies you, you go viral. Every choice costs something. Keep the team happy, or they leave.' },
-  { sprite: COIN, title: 'Raising money costs you', text: 'Pitch investors when your numbers look good. A round takes 2 months, then you name your price. Ask too much and they walk. Every round shrinks your slice, and some term sheets are traps.' },
-  { sprite: ICONS.briefcase, title: 'Investors get a say', text: 'After you raise, your board sets an MRR target every 6 months and votes on big moves. Miss two targets and you are fired. From month 24, buyers may offer to buy you. Your score is what you walk away with.' },
+  { sprite: FOUNDER[0], title: 'Run a startup', text: 'You run a small company for 36 months. Your one job: do not let the cash hit zero. The more the company is worth at the end, the more you take home.' },
+  { sprite: ICONS.hire, title: 'Pick 2 cards a month', text: 'Each month you get 4 cards, like hiring or buying ads. Pick up to 2, then end the month. Every card shows what it does to your cash before you choose.' },
+  { sprite: FLAME[0], title: 'Watch the fuse', text: 'The big number at the top is how many months of cash you have left. Green is safe, yellow means careful, red means act now. The advisor gives you one tip a month.' },
+  { sprite: ICONS.coin, title: 'Music and your account', text: 'Press \u266B in the top bar for music and \u266A for sound effects. Sign in to keep your history and unlocks on any device. You can play without an account.' },
+  { sprite: ICONS.rocket, title: 'Pick your look', text: 'There are 3 themes: Pixel, Futuristic and Terminal. Switch any time from the menu at the top. Stuck on a word? "Understand the game" explains it in plain English.' },
 ];
 
 export function Briefing({ onDone }: { onDone: () => void }) {
@@ -94,7 +109,7 @@ export function Briefing({ onDone }: { onDone: () => void }) {
   const step = STEPS[i];
   const last = i === STEPS.length - 1;
   return (
-    <Modal title={step.title} kicker={`Briefing ${i + 1} of ${STEPS.length}`} label="Founder briefing">
+    <Modal title={step.title} kicker={`How to play \u00B7 ${i + 1} of ${STEPS.length}`} label="How to play">
       <div className="flex items-start gap-4">
         <div className="frame shrink-0 p-3"><SpriteIcon sprite={step.sprite} scale={5} /></div>
         <p className="text-dim">{step.text}</p>
@@ -105,7 +120,7 @@ export function Briefing({ onDone }: { onDone: () => void }) {
         </div>
         <div className="flex gap-3">
           {!last && <Button kind="ghost" onClick={onDone} testId="briefing-skip">Skip</Button>}
-          <Button onClick={() => (last ? onDone() : setI(i + 1))} testId="briefing-next">{last ? 'Start month 1' : 'Next'}</Button>
+          <Button onClick={() => (last ? onDone() : setI(i + 1))} testId="briefing-next">{last ? "Let's go" : 'Next'}</Button>
         </div>
       </div>
     </Modal>
