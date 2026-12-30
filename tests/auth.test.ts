@@ -35,3 +35,24 @@ describe('accounts', () => {
     expect(next.theme).toBe('future');
   });
 });
+
+import { mergeHistory, recover } from '../server/auth';
+
+describe('recovery and history', () => {
+  it('resets a password with the recovery code and gives a new one', async () => {
+    const kv = new MemoryKV();
+    const r = await register(kv, { username: 'forgetful', password: 'first password' }, '1.1.1.1', SECRET);
+    expect(r.recoveryCode).toMatch(/^[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}$/);
+    await expect(recover(kv, { username: 'forgetful', password: 'new password', code: 'AAAA-BBBB-CCCC' }, '1.1.1.1', SECRET)).rejects.toMatchObject({ status: 401 });
+    const ok = await recover(kv, { username: 'forgetful', password: 'new password', code: r.recoveryCode!.toLowerCase() }, '1.1.1.1', SECRET);
+    expect(ok.recoveryCode).not.toBe(r.recoveryCode);
+    await expect(login(kv, { username: 'forgetful', password: 'new password' }, '1.1.1.1', SECRET)).resolves.toMatchObject({ username: 'forgetful' });
+    await expect(login(kv, { username: 'forgetful', password: 'first password' }, '1.1.1.1', SECRET)).rejects.toMatchObject({ status: 401 });
+  }, 20_000);
+
+  it('keeps 30 days of clean history entries', () => {
+    const e = (id: string, date: string) => ({ id, date, kind: 'daily', mode: 'medium', seed: 'burnrate-x', company: 'KiteFlow', outcome: 'dead', payout: 0, month: 9, peakMrr: 4000 });
+    const out = mergeHistory([], [e('a', '2027-03-01'), e('b', '2027-01-01'), { id: 'bad' }, e('a', '2027-03-01')], '2027-03-10');
+    expect(out.map((x) => x.id)).toEqual(['a']);
+  });
+});
