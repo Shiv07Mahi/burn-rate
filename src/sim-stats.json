@@ -1,8 +1,8 @@
 {
   "games": 10000,
   "from": "2027-01-01",
-  "randomReachedMonth36": 7.4,
-  "randomSoldEarly": 2.2,
+  "randomReachedMonth36": 9.4,
+  "randomSoldEarly": 2.5,
   "randomMedianDeathMonth": 12,
-  "balancedAlive": 43.9
+  "balancedAlive": 42.4
 }

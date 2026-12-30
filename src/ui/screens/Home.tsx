@@ -31,8 +31,9 @@ export function HomeScreen({ onStart, run, onResume, onGo }: {
       {/* Hero */}
       <section className="relative -mx-4 -mt-6 overflow-hidden">
         <div className="scanlines absolute inset-0">
-          <HeroScene />
+          <HeroScene className="object-cover" />
         </div>
+        <div className="absolute inset-0 bg-gradient-to-r from-ink/85 via-ink/40 to-ink/10" aria-hidden="true" />
         <div className="relative mx-auto grid min-h-[560px] max-w-6xl items-center gap-8 px-4 py-14 lg:grid-cols-[1.25fr_1fr]">
           <div className="max-w-xl">
             <Eyebrow>A startup survival game · daily seed</Eyebrow>

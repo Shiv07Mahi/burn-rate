@@ -6,6 +6,12 @@ You start with about $500k and 16 to 20 months of runway. Every month you pick u
 
 The game is the wrapper. The point is the engine underneath: a monthly cash flow model with unit economics, a cap table with dilution and liquidation preferences, an exit waterfall, and a Monte Carlo harness that plays thousands of games.
 
+## Look and feel
+
+Pixel art, drawn by hand as sprite maps and rendered to canvas with no smoothing: a night city with a pile of cash on fire on the landing page, and an office in the game where every hire sits at a desk, the servers blink, the cash pile shrinks with your runway and a barrel burns as hot as your net burn. Runway is a burning fuse. Type is Pixelify Sans and Silkscreen for display, Inter for reading and JetBrains Mono for numbers. Sound effects are optional chiptune blips made with WebAudio.
+
+First-time players get a five-step briefing, and a plain-English dictionary explains runway, burn, CAC, LTV, dilution, preferences and the rest. Every number has a tooltip with what it means and its formula.
+
 ## How the engine works
 
 One month is one step of a pure function:
@@ -55,16 +61,16 @@ Latest run, 10,000 seeds per bot (`burnrate-2027-01-01` onwards):
 
 | Bot | Alive at the end | Reached month 36 | Sold early | Zombie | Median month of death | 90th percentile payout | Raised Seed |
 |---|---|---|---|---|---|---|---|
-| Random | 9.6% | 7.4% | 2.2% | 0.0% | 12 | $0k | 18.1% |
+| Random | 11.8% | 9.3% | 2.5% | 0.0% | 12 | $0k | 18.4% |
 | Do nothing | 0.1% | 0.1% | 0.0% | 0.0% | 19 | $0k | 0.0% |
 | Growth at all costs | 4.8% | 0.1% | 4.7% | 0.0% | 7 | $0k | 32.1% |
-| Frugal | 96.2% | 96.2% | 0.0% | 85.6% | 32 | $359k | 0.0% |
-| Balanced | 43.9% | 34.5% | 9.4% | 0.1% | 22 | $5.9M | 41.3% |
-| Greedy lookahead | 74.3% | 52.2% | 22.1% | 0.3% | 27 | $23.6M | 60.2% |
+| Frugal | 97.0% | 97.0% | 0.0% | 93.7% | 31 | $225k | 0.0% |
+| Balanced | 42.4% | 33.5% | 8.9% | 0.1% | 22 | $6.0M | 39.4% |
+| Greedy lookahead | 76.1% | 53.6% | 22.5% | 1.5% | 27 | $25.2M | 61.6% |
 
-The headline stat: **of 10,000 random founders, 7.4% made it to month 36** (another 2.2% sold the company earlier).
+The headline stat: **of 10,000 random founders, 9.3% made it to month 36** (another 2.5% sold the company earlier).
 
-Against the spec's balance targets: the random bot (9.6% alive) and the balanced bot (43.9%) land inside their ranges. Frugal play survives mostly as a zombie, as intended, but at 96% it is above the 70% cap. Greedy lookahead is at 74.3%, also above the cap, so a strong line exists for a player who models six months ahead. Growth at all costs dies too often to have the best 90th percentile payout. Series A and B are rare for every bot.
+Against the spec's balance targets: the random bot (11.8% alive) and the balanced bot (42.4%) land inside their ranges. Frugal play survives mostly as a zombie, as intended, but at 97% it is above the 70% cap. Greedy lookahead is at 76.1%, also above the cap, so a strong line exists for a player who models six months ahead. Growth at all costs dies too often to have the best 90th percentile payout. Series A and B are rare for every bot.
 
 ## Run it locally
 
@@ -88,8 +94,10 @@ The leaderboard API runs as Vercel serverless functions in `api/`. To try it loc
 
 ```
 src/engine/   params.ts state.ts rng.ts company.ts economics.ts moves.ts events.ts
-              fundraise.ts captable.ts waterfall.ts score.ts game.ts replay.ts preview.ts share.ts
-src/ui/       screens, components, storage, API client
+              fundraise.ts captable.ts waterfall.ts score.ts game.ts replay.ts preview.ts
+              share.ts advisor.ts achievements.ts
+src/ui/       screens (home, play, pitch, end, leaderboard, engine, about), pixel sprites
+              and scenes, components, sound, storage, API client
 api/          submit.ts leaderboard.ts (Vercel functions)
 server/       leaderboard logic, Upstash adapter
 sim/          bots.ts run.ts
@@ -108,7 +116,9 @@ The game follows the "Burn Rate: game spec" document. These changes came out of 
 - Integration partnership costs $20k for +1.2 organic customers a month (was $8k for +2). Customer success cuts churn by 15% (was 20%). Both were picked almost every time they were offered.
 - A 20% price rise adds 3 points of churn for 2 months (was 1).
 - The end-of-game valuation uses 3-month averages of MRR, so a price rise in month 36 cannot pump the score before its churn lands.
-- Unpaid founders cost 1 extra quality point a month (burnout).
+- Team morale (new): unpaid founders, layoffs and failed rounds lower it; hires, raises and shipping lift it. Under 40 the product slips a point a month, under 25 people quit, over 80 the team ships faster.
+- A rising market bar (new): customers expect quality of 35 plus 1 a month. Every point you fall behind adds 2% to churn, so a company that stops investing in product decays.
+- An in-game advisor gives one plain-English hint a month, and 12 badges reward specific achievements.
 - Co-founder buyout costs $30k and 8 quality, and removes one founder salary for good. The spec's "+10 points of stake" did not fit a model where the player already holds the whole founder block.
 - A delayed compliance rule ends when you pay a fine.
 - "Lay off one person" removes the most recent hire.
