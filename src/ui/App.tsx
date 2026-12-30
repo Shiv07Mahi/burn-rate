@@ -245,7 +245,7 @@ function Footer({ go }: { go: (r: Route) => void }) {
           <div className="pix text-[11px] uppercase text-dim">Built by</div>
           <ul className="mt-2 grid gap-1 text-sm">
             <li><button className="hover:text-accent" onClick={() => go('about')}>Shiv Mehendiratta</button></li>
-            <li><a className="hover:text-accent" href="https://www.linkedin.com/in/shiv-mehendiratta" target="_blank" rel="noreferrer">↗ LinkedIn</a></li>
+            <li><a className="hover:text-accent" href="https://www.linkedin.com/in/shiv-m-7025153b5" target="_blank" rel="noreferrer">↗ LinkedIn</a></li>
             <li><a className="hover:text-accent" href="https://github.com/Shiv07Mahi/burn-rate" target="_blank" rel="noreferrer">↗ Source on GitHub</a></li>
           </ul>
         </div>

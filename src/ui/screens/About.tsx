@@ -38,7 +38,7 @@ export function AboutScreen({ onPlay }: { onPlay: () => void }) {
               </p>
               <div className="pix mt-3 text-[11px] uppercase text-dim">Economics and Finance · University of Manchester · 2029</div>
               <div className="mt-4 flex flex-wrap gap-4 text-sm">
-                <a className="text-cyan hover:underline" href="https://www.linkedin.com/in/shiv-mehendiratta" target="_blank" rel="noreferrer">↗ LinkedIn</a>
+                <a className="text-cyan hover:underline" href="https://www.linkedin.com/in/shiv-m-7025153b5" target="_blank" rel="noreferrer">↗ LinkedIn</a>
                 <a className="text-cyan hover:underline" href="https://github.com/Shiv07Mahi/burn-rate" target="_blank" rel="noreferrer">↗ Source on GitHub</a>
                 <a className="text-cyan hover:underline" href="https://serca.live" target="_blank" rel="noreferrer">↗ Serca</a>
               </div>
