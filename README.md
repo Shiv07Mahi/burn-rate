@@ -1,24 +1,26 @@
 # Burn Rate
 
-A browser game where you run a B2B software startup for 36 months and try not to run out of cash.
+A browser game where you run a startup for 36 months and try not to run out of cash.
 
-You start with 16 to 20 months of runway. Every month you pick up to 2 of 4 moves, deal with a random event, and decide when to raise money and on what terms. When VCs want in, you name your own valuation. After you raise, your board sets targets and can fire you. From month 24, buyers may offer to buy the company. Your score is what you walk away with after the exit waterfall. Everyone gets the same company, the same market and the same luck each day, so scores on the daily leaderboards are comparable.
+You start with about 16 to 20 months of runway. Every month you pick up to 2 of 4 moves, deal with an event or a dilemma, and decide when to raise money and on what terms. When VCs want in, you name your own valuation. After you raise, your board sets targets and can fire you. From month 24, buyers may offer to buy the company, and a big enough company goes public at month 36. Your score is what you walk away with after the exit waterfall. Everyone gets the same company, market and luck each day.
 
-**Three modes.** Easy (Garage): $1M in the bank, a calm first 6 months and an advisor note on every move. Medium (Seed): the standard game. Hard (Funding winter): $400k, investors who want a burn multiple of 2 or less, and shocks that hit without warning. Hard unlocks after a Medium game that pays you $1M or more. Each mode has its own daily leaderboard.
+**Three modes.** Easy (Garage): $700k, a calm first 6 months and an advisor note on every move. Medium (Seed): the standard game. Hard (Funding winter): $400k, investors who want a burn multiple of 2 or less, and shocks with no warning. Hard unlocks after a Medium game that pays you $1M or more.
 
-**Market eras.** Each day's market is normal, a 2021-style boom, 2022-style rate hikes or a 2008-style crash. Eras change ad costs, churn, how keen VCs are, valuations, debt rates and exit prices. They are made-up scenarios inspired by those periods, not historical data. Practice runs let you pick one.
+**Every company plays differently.** Each day picks a sector (B2B software, consumer app, fintech or hardware), a market era (normal, a 2021-style boom, 2022-style rate hikes or a 2008-style crash) and a company quirk (one whale customer, a great product with no sales, viral but leaky, an expensive team or a lean start). Eras are made-up scenarios inspired by those periods, not historical data. Practice runs let you pick the sector and era, and add a computer rival that chases the same customers.
 
-**A computer rival.** Practice runs can add a rival startup that plays the same game on its own seed with a fixed policy. Whoever has the better product wins more of the new signups. It runs in your browser, so it costs nothing to host.
+**Weekly crises.** One set puzzle a week, like "the Series A fell through, 4 months of cash left". Your best result for each is kept.
+
+**Par, challenges and history.** The end screen shows what the expert bot made on your exact company with the same luck, draws a result card you can share, and makes a challenge link that gives a friend the same company and your score to beat. Every finished run is stored in your browser for 30 days, so you can compare yesterday with today, keep a daily streak, and race a ghost of your own best run. There is no global leaderboard.
 
 The game is the wrapper. The point is the engine underneath: a monthly cash flow model with unit economics, a cap table with dilution and liquidation preferences, an exit waterfall, and a Monte Carlo harness that plays thousands of games.
 
 ## Look and feel
 
-Two themes, switchable from the top bar and saved per player. **Pixel** is the default: pixel art, drawn by hand as sprite maps and rendered to canvas with no smoothing: a night city with a pile of cash on fire on the landing page, and an office in the game where every hire sits at a desk, the servers blink, the cash pile shrinks with your runway and a barrel burns as hot as your net burn. Runway is a burning fuse. Type is Pixelify Sans and Silkscreen for display, Inter for reading and JetBrains Mono for numbers. **Futuristic** turns the same scenes into neon holograms on a moving perspective grid, with glass panels and Chakra Petch type.
+Five themes, switchable from the top bar and saved per player. **Pixel** is the default: pixel art drawn by hand as sprite maps and rendered to canvas with no smoothing. The landing page is a night city with a pile of cash on fire. In the game every hire sits at a desk, the servers blink, the cash pile shrinks with your runway and a barrel burns as hot as your net burn. Runway is a burning fuse. **Futuristic** turns the same scenes into neon holograms on a moving grid. **Terminal** is green phosphor on a 1980s trading screen. **Ledger** is salmon paper and serif type, like a financial newspaper. **Blueprint** is white lines on engineering blue. Badges unlock office styles and founder outfits, cosmetic only.
 
-**Music.** "Runway" is an original chiptune loop written for the game (`src/music/score.ts`) and synthesised live with WebAudio: square lead, pulse arpeggio, triangle bass and noise drums at 132 BPM. The Futuristic theme plays it on detuned saw synths with an echo. Nothing is downloaded, so there is no licence to worry about. It only starts after you press the music button. `npx tsx scripts/render-music.ts out.wav 24 pixel` renders the same notes to a WAV file for trailers. Sound effects are separate, optional chiptune blips.
+**Music.** "Runway" is an original chiptune loop written for the game (`src/music/score.ts`) and synthesised live with WebAudio: square lead, pulse arpeggio, triangle bass and noise drums at 132 BPM. Each theme plays it with its own instruments. Nothing is downloaded, so there is no licence to worry about. It only starts after you press the music button. `npx tsx scripts/render-music.ts out.wav 24 pixel` renders the same notes to a WAV file for trailers. Sound effects are separate, optional chiptune blips.
 
-First-time players get a five-step briefing, and a plain-English dictionary explains runway, burn, CAC, LTV, dilution, preferences and the rest. Every number has a tooltip with what it means and its formula.
+First-time players get a six-step briefing. **Understand the game** is a plain-English guide for people new to finance: the five numbers that matter, how to win, a first game step by step, common mistakes and a dictionary. **Mechanics** is the full rulebook, generated from the engine data so it cannot drift. Every number in the game has a tooltip with what it means and its formula, and every move card previews its effect on burn, signups and runway before you commit.
 
 ## How the engine works
 
@@ -28,7 +30,7 @@ One month is one step of a pure function:
 resolve(state, decision) -> state
 ```
 
-The same TypeScript engine (`src/engine`, no dependencies) runs in three places: the browser, the leaderboard API, and the simulation harness. That is what makes server-side score checking and the survival stat honest.
+The same TypeScript engine (`src/engine`, no dependencies) runs in the browser and in the simulation harness, so the survival stats below come from the exact game people play.
 
 **Cash flow.** Each month:
 
@@ -51,24 +53,43 @@ Runway    = cash / (net burn + debt service + prepaid revenue)
 
 **Exit offers.** From month 24, every 3 months, a buyer may offer 3x to 6x ARR (scaled by the market era) if MRR is at least $15k. Accepting ends the game with that sale.
 
+**Hires with traits.** Every hire has a name and a trait: steady, 10x (double output, wears the team down), closer (ramps fast, sells 60% more, bruises egos), mentor (less output, lifts morale) or slow burn (4 months to ramp, then 40% more).
+
+**Founder pay and savings.** Cutting founder salaries saves $10k a month, but the founders live off $30k of savings. After 6 unpaid months the co-founder walks out. When savings run dry, salaries come back on their own.
+
+**Stagnation.** From month 12, every 6 months, a company whose MRR grew less than 15% loses morale, quality and board confidence. Hiding stops being a strategy.
+
+**Dilemmas and consequences.** 30 events, many of them two-choice dilemmas. Some come back: lay off an engineer and they may launch a rival later; give one customer group a discount and everyone wants it.
+
+**VC personalities.** Each VC is patient, a shark or a hype chaser, which changes how often they say yes and how far they stretch on price. They remember you: signing makes them warmer next round, overreaching or walking away makes them colder.
+
+**Pivot.** Once per game, from month 6: $25k and 40% of customers lost for a better product, faster organic growth and lower churn.
+
+**IPO.** Reach $3M of yearly revenue by month 36 and the company goes public at a premium.
+
 **Exit.** At an acquisition or the end of month 36, the exit pays debt first, then preferences from the newest round to the oldest, then common. Non-participating investors take the larger of their preference or their as-converted share.
 
 **The costliest decision.** At the end, the engine replays your game once for every month and every other pair of moves you were offered, and names the one decision that cost you the most.
 
 **Determinism.** Every random draw comes from a named stream keyed by seed, purpose and month (cyrb128 hash, sfc32 generator). A different move in month 7 never changes your luck in month 8. Game logic uses only `+ - * /`, `floor`, `round`, `min` and `max`. A test fails the build if the engine uses `Math.random`, the clock, power functions or UI code.
 
-## Leaderboard and anti-cheat
+## History, par and challenges
 
-The browser submits the seed, the mode, the full decision list (including valuation asks and exit choices), a nickname and an anonymous device id. The server replays the decision list with the same engine and computes the score itself. It never trusts a score from the client. A list with a move that was not on offer is rejected.
+There is no global leaderboard. Each finished run is saved in the browser's local storage for 30 days with its seed, mode, outcome and payout. The History page shows yesterday against today, a 30-day trend, a daily streak, weekly crisis bests and a replay button for every run.
 
-Scores live in an Upstash Redis sorted set per day and mode (`lb:YYYY-MM-DD` for Medium, `lb:easy:YYYY-MM-DD`, `lb:hard:YYYY-MM-DD`), one entry per device or per account, kept for 90 days. Submits are rate limited to 10 per device and 30 per IP address per hour.
+**Ranking.** Runs are ranked by payout. Any run that ends with shares worth something (month 36, a sale, an IPO or being fired with shares) beats any run that went broke. Broke runs rank by how long they lasted.
+
+**Par.** The expert bot looks 6 months ahead for every pair of moves on offer and plays the best. The end screen runs it on your company in the browser and shows its payout next to yours. You can also watch it play today's company move by move.
+
+**Challenge links.** The link holds the seed and settings, so your friend plays the same company with the same luck, with your score shown as the target. It is all client-side.
 
 ## Accounts (optional)
 
-Players can make an account with a username and password to keep their unlocks, badges, best payouts, theme and music setting across devices. Guests can do everything except that.
+Players can make an account with a username and password to keep their history, streak, unlocks, badges, looks, theme and music setting across devices. Guests can do everything except that.
 
 - Passwords are hashed with bcrypt (cost 10). Sessions are HS256 tokens signed with `AUTH_SECRET`, valid for 30 days.
-- Everything is stored in the same Upstash Redis: `user:<name>` and `prog:<name>`. No email, no real name. There is no password reset, because there is no email.
+- Everything is stored in Upstash Redis: `user:<name>` and `prog:<name>`. No email, no real name. Synced history keeps the summary of each run, not its full move list.
+- Sign-up shows a one-time recovery code (stored only as a bcrypt hash). It is the only way to reset a password, and using it issues a new one. Resets are limited to 10 per IP and 5 per account per hour.
 - Sign-ups are limited to 5 per IP address per hour, and sign-ins to 20 per IP and 10 per account per 15 minutes.
 - Progress merges so it only grows: unlocks and badges are kept, best scores only go up.
 
@@ -78,65 +99,65 @@ Players can make an account with a username and password to keep their unlocks, 
 npm run sim -- --games 10000 --bot all --mode all
 ```
 
-Six bots play the daily-style seeds: random, do nothing, growth at all costs, frugal, balanced and greedy lookahead. The report (`sim/out/report.json`) has survival rates, outcome splits, payouts, how often each stage was raised, how often each move was picked and how each event affects survival.
+Six bots play the daily seeds: random, do nothing, growth at all costs, frugal, balanced and greedy lookahead. The report (`sim/out/report.json`) has survival rates, outcome splits, payouts, how often each stage was raised, how often each move was picked and how each event affects survival.
 
-Latest run, 10,000 seeds per bot per mode (`burnrate-2027-01-01` onwards, each with that day's market era). "Alive" means the bot did not run out of cash: it reached month 36, sold the company, or was fired with shares left.
+Latest run, 10,000 seeds per bot per mode (`burnrate-2027-01-01` onwards, each with that day's market era). "Alive" means the bot did not run out of cash: it reached month 36 (including an IPO), sold the company, or was fired with shares left.
 
 **Easy (Garage)**
 
-| Bot | Alive | Reached month 36 | Sold | Fired | Zombie | Median death month | Median payout | 90th pct payout |
-|---|---|---|---|---|---|---|---|---|
-| Random | 54.9% | 11.5% | 31.6% | 11.8% | 0.0% | 22 | $0k | $3.2M |
-| Do nothing | 98.6% | 97.9% | 0.7% | 0.0% | 0.0% | 36 | $1.4M | $3.6M |
-| Growth at all costs | 24.6% | 11.9% | 12.5% | 0.1% | 0.0% | 22 | $0k | $7.2M |
-| Frugal | 100.0% | 100.0% | 0.0% | 0.0% | 91.8% | - | $143k | $307k |
-| Balanced | 97.9% | 15.1% | 72.0% | 10.8% | 0.0% | 21 | $1.7M | $5.6M |
-| Greedy lookahead | 95.4% | 66.8% | 20.1% | 8.5% | 0.1% | 32 | $4.8M | $44.6M |
+| Bot | Alive | Reached month 36 | IPO | Sold | Fired | Zombie | Median death month | Median payout | 90th pct payout |
+|---|---|---|---|---|---|---|---|---|---|
+| Random | 31.7% | 7.6% | 3.2% | 17.8% | 6.3% | 0.0% | 15 | $0k | $4.8M |
+| Do nothing | 39.3% | 37.3% | 0.0% | 2.1% | 0.0% | 0.1% | 28 | $0k | $3.4M |
+| Growth at all costs | 19.3% | 11.2% | 11.1% | 8.0% | 0.1% | 0.0% | 18 | $0k | $12.6M |
+| Frugal | 78.4% | 78.3% | 0.0% | 0.1% | 0.0% | 47.3% | 32 | $192k | $1.1M |
+| Balanced | 74.4% | 10.6% | 2.3% | 53.3% | 10.5% | 0.0% | 20 | $1.2M | $7.2M |
+| Greedy lookahead | 82.9% | 21.2% | 8.5% | 56.5% | 5.2% | 1.4% | 30 | $2.6M | $18.3M |
 
 **Medium (Seed)**
 
-| Bot | Alive | Reached month 36 | Sold | Fired | Zombie | Median death month | Median payout | 90th pct payout |
-|---|---|---|---|---|---|---|---|---|
-| Random | 14.1% | 1.6% | 7.4% | 5.2% | 0.0% | 12 | $0k | $27k |
-| Do nothing | 0.8% | 0.6% | 0.2% | 0.0% | 0.0% | 19 | $0k | $0k |
-| Growth at all costs | 6.7% | 1.8% | 4.9% | 0.1% | 0.0% | 7 | $0k | $0k |
-| Frugal | 96.4% | 96.4% | 0.0% | 0.0% | 93.4% | 31 | $95k | $214k |
-| Balanced | 50.8% | 1.5% | 35.9% | 13.4% | 0.0% | 20 | $0k | $2.0M |
-| Greedy lookahead | 68.6% | 44.7% | 17.4% | 6.5% | 2.8% | 28 | $902k | $28.1M |
+| Bot | Alive | Reached month 36 | IPO | Sold | Fired | Zombie | Median death month | Median payout | 90th pct payout |
+|---|---|---|---|---|---|---|---|---|---|
+| Random | 14.7% | 2.7% | 1.1% | 8.4% | 3.6% | 0.0% | 11 | $0k | $1.2M |
+| Do nothing | 2.7% | 1.8% | 0.0% | 0.9% | 0.0% | 0.0% | 18 | $0k | $0k |
+| Growth at all costs | 6.8% | 2.9% | 2.9% | 3.8% | 0.1% | 0.0% | 7 | $0k | $0k |
+| Frugal | 52.4% | 52.3% | 0.0% | 0.1% | 0.0% | 41.2% | 27 | $23k | $406k |
+| Balanced | 56.1% | 4.2% | 0.9% | 41.5% | 10.4% | 0.0% | 18 | $0k | $4.7M |
+| Greedy lookahead | 67.4% | 11.3% | 4.2% | 53.0% | 3.2% | 0.4% | 25 | $1.2M | $10.8M |
 
 **Hard (Funding winter)**
 
-| Bot | Alive | Reached month 36 | Sold | Fired | Zombie | Median death month | Median payout | 90th pct payout |
-|---|---|---|---|---|---|---|---|---|
-| Random | 0.2% | 0.0% | 0.2% | 0.0% | 0.0% | 10 | $0k | $0k |
-| Do nothing | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | 14 | $0k | $0k |
-| Growth at all costs | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | 6 | $0k | $0k |
-| Frugal | 77.0% | 77.0% | 0.0% | 0.0% | 76.7% | 30 | $73k | $141k |
-| Balanced | 11.3% | 0.1% | 10.6% | 0.6% | 0.0% | 17 | $0k | $394k |
-| Greedy lookahead | 13.7% | 7.8% | 5.3% | 0.6% | 1.7% | 22 | $0k | $299k |
+| Bot | Alive | Reached month 36 | IPO | Sold | Fired | Zombie | Median death month | Median payout | 90th pct payout |
+|---|---|---|---|---|---|---|---|---|---|
+| Random | 0.2% | 0.0% | 0.0% | 0.1% | 0.0% | 0.0% | 9 | $0k | $0k |
+| Do nothing | 0.2% | 0.1% | 0.0% | 0.1% | 0.0% | 0.0% | 14 | $0k | $0k |
+| Growth at all costs | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | 6 | $0k | $0k |
+| Frugal | 21.2% | 21.2% | 0.0% | 0.1% | 0.0% | 16.9% | 25 | $0k | $239k |
+| Balanced | 27.5% | 0.5% | 0.0% | 26.2% | 0.8% | 0.0% | 17 | $0k | $1.9M |
+| Greedy lookahead | 37.2% | 1.6% | 0.4% | 35.3% | 0.3% | 0.1% | 21 | $0k | $2.5M |
 
-The headline stat: **of 10,000 random founders on Medium, 14.1% avoided going broke.** The median one ran out of cash in month 12.
+The headline stat: **of 10,000 random founders on Medium, 14.7% avoided going broke.** The median one ran out of cash in month 11.
 
-Against the balance targets: on Medium the greedy lookahead bot survives 68.6%, just under the 70% cap, and the balanced bot 50.8%. Frugal play still survives 96.4% of the time, but 93.4% of games end as a zombie with a median payout of $95k, so playing safe keeps you alive and poor. On Easy, doing nothing at all survives, because $1M lasts the whole game; good play still pays more. Hard is hard: the best bot survives 13.7% outside of zombie runs.
+On Medium the greedy lookahead bot survives 67.4% and the balanced bot 56.1%. Frugal play survives 52.4%, but 41.2% of games end as a zombie, with a median payout of $23k. On Easy, doing nothing survives 39.3% of games. On Hard the greedy bot survives 37.2%.
 
 ## Run it locally
 
 ```bash
 npm install
-npm run dev          # the game, without the leaderboard
+npm run dev          # the game (accounts need the API)
 npm test             # engine, property, API and UI tests
 npm run sim          # the Monte Carlo harness
 npm run test:e2e     # Playwright, needs a local browser: npx playwright install chromium
 ```
 
-The leaderboard API runs as Vercel serverless functions in `api/`. To try it locally, run `vercel dev` with the Upstash variables from `.env.example`.
+The account API runs as Vercel serverless functions in `api/`. To try it locally, run `vercel dev` with the Upstash variables from `.env.example`.
 
 ## Deploy on Vercel
 
 1. Import this repository in Vercel. The framework is detected as Vite.
 2. In the project, open Storage (or the Marketplace) and add **Upstash for Redis**, connected to this project. It sets `KV_REST_API_URL` and `KV_REST_API_TOKEN`.
 3. For accounts, open Settings > Environment Variables and add `AUTH_SECRET`: any random string of 32 or more characters. Keep it secret. Without it, accounts are switched off and everything else still works.
-4. Redeploy. The leaderboard works once the Redis variables exist.
+4. Redeploy. Accounts work once the Redis variables and `AUTH_SECRET` exist.
 5. Optional: Vercel puts a login in front of preview links by default. To share those links, switch off Settings > Deployment Protection > Vercel Authentication. The main domain is always public.
 
 Everything runs on Vercel's and Upstash's free tiers. There is no paid service in the stack.
@@ -145,13 +166,13 @@ Everything runs on Vercel's and Upstash's free tiers. There is no paid service i
 
 ```
 src/engine/   params.ts config.ts state.ts rng.ts company.ts economics.ts moves.ts events.ts
-              fundraise.ts captable.ts waterfall.ts score.ts game.ts rival.ts replay.ts
-              preview.ts share.ts advisor.ts achievements.ts
+              fundraise.ts captable.ts waterfall.ts score.ts game.ts rival.ts expert.ts
+              replay.ts preview.ts share.ts advisor.ts achievements.ts
 src/music/    score.ts (the chiptune, shared by the browser synth and the WAV renderer)
-src/ui/       screens (home, play, pitch, end, leaderboard, engine, about), pixel sprites
-              and scenes, components, sound, storage, API client
-api/          submit.ts leaderboard.ts auth.ts progress.ts (Vercel functions)
-server/       leaderboard and account logic, Upstash adapter
+src/ui/       screens (home, play, pitch, end, history, expert, mechanics, guide, engine, about),
+              pixel sprites, scenes and cosmetics, components, sound, storage, progress sync
+api/          auth.ts progress.ts (Vercel functions)
+server/       account and progress logic, Upstash adapter
 scripts/      render-music.ts
 sim/          bots.ts run.ts
 tests/        unit, property, golden-game, API and UI tests
@@ -179,3 +200,5 @@ The game follows the "Burn Rate: game spec" document. These changes came out of 
 - Daily companies get their starting cash set so runway lands in the 16 to 20 month range.
 - Move previews show this month's numbers before the month's event.
 - The engine purity rule is enforced by a test instead of an ESLint rule.
+- The spec's daily leaderboard was replaced by a personal 30-day history stored in the browser, with par scores and challenge links for comparison.
+- Founder savings, stagnation checks, hire traits, sectors, company quirks, VC personalities, the pivot, weekly crises, the IPO ending and cosmetics are additions beyond the spec.

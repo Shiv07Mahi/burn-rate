@@ -32,7 +32,7 @@ const quantile = (xs: number[], q: number) => {
 };
 
 function runBot(bot: Bot, list: string[], mode: Mode) {
-  const outcomes: Record<string, number> = { dead: 0, acquired: 0, zombie: 0, survivor: 0, fired: 0 };
+  const outcomes: Record<string, number> = { dead: 0, acquired: 0, zombie: 0, survivor: 0, fired: 0, ipo: 0 };
   const deathMonths: number[] = [];
   const payouts: number[] = [];
   const stages: Record<string, number> = { Seed: 0, 'Series A': 0, 'Series B': 0 };
@@ -72,7 +72,7 @@ function runBot(bot: Bot, list: string[], mode: Mode) {
     name: bot.name,
     games: n,
     survivalRate: survivedAll / n,
-    reachedMonth36: (outcomes.zombie + outcomes.survivor) / n,
+    reachedMonth36: (outcomes.zombie + outcomes.survivor + outcomes.ipo) / n,
     medianDeathMonth: quantile(deathMonths, 0.5),
     outcomes: Object.fromEntries(Object.entries(outcomes).map(([k, v]) => [k, v / n])),
     medianPayout: quantile(payouts, 0.5),
@@ -96,7 +96,7 @@ for (const mode of modes) {
     report.push(r);
     console.log(
       `${r.name.padEnd(20)} alive ${pct(r.survivalRate).padStart(6)}  month36 ${pct(r.reachedMonth36).padStart(6)}  ` +
-        `dead ${pct(r.outcomes.dead).padStart(6)} acq ${pct(r.outcomes.acquired).padStart(5)} fired ${pct(r.outcomes.fired).padStart(5)} zombie ${pct(r.outcomes.zombie).padStart(6)} surv ${pct(r.outcomes.survivor).padStart(6)}  ` +
+        `dead ${pct(r.outcomes.dead).padStart(6)} acq ${pct(r.outcomes.acquired).padStart(5)} fired ${pct(r.outcomes.fired).padStart(5)} zombie ${pct(r.outcomes.zombie).padStart(6)} surv ${pct(r.outcomes.survivor).padStart(6)} ipo ${pct(r.outcomes.ipo).padStart(5)}  ` +
         `med death m${r.medianDeathMonth}  med pay ${money(r.medianPayout)}  p90 ${money(r.p90Payout)}  ` +
         `Seed ${pct(r.raised.Seed)} A ${pct(r.raised['Series A'])}  (${((Date.now() - t0) / 1000).toFixed(1)}s)`,
     );
