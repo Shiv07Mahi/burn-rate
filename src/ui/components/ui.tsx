@@ -118,11 +118,14 @@ export function useTween(target: number, ms = 450, startFrom?: number): number {
   const [v, setV] = useState(startFrom ?? target);
   const from = useRef(startFrom ?? target);
   useEffect(() => {
-    const start = performance.now();
+    // Time from the first frame's own clock. A frame timestamp can be older than
+    // performance.now(), which would push the count below its starting value.
+    let start = -1;
     const a = from.current;
     let raf = 0;
     const step = (now: number) => {
-      const k = Math.min(1, (now - start) / ms);
+      if (start < 0) start = now;
+      const k = Math.max(0, Math.min(1, (now - start) / ms));
       const eased = 1 - (1 - k) * (1 - k);
       setV(a + (target - a) * eased);
       if (k < 1) raf = requestAnimationFrame(step);

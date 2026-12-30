@@ -331,8 +331,15 @@ function ResultCard({ s, r, par }: { s: GameState; r: Result; par: number | null
       ctx.font = '18px Silkscreen, monospace';
       ctx.fillText('36 MONTHS OF RUNWAY', 460, 400);
       ctx.fillStyle = '#7df9ff';
-      ctx.font = '24px Silkscreen, monospace';
-      ctx.fillText(`CAN YOU BEAT IT? ${window.location.host.toUpperCase()}`, 60, 560);
+      // Shrink the footer until the address fits, so long preview hosts are not cut off.
+      const footer = `CAN YOU BEAT IT? ${window.location.host.toUpperCase()}`;
+      let size = 24;
+      ctx.font = `${size}px Silkscreen, monospace`;
+      while (size > 12 && ctx.measureText(footer).width > W - 120) {
+        size -= 1;
+        ctx.font = `${size}px Silkscreen, monospace`;
+      }
+      ctx.fillText(footer, 60, 560);
       setUrl(c.toDataURL('image/png'));
     };
     void draw();
