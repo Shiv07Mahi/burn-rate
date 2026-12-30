@@ -263,6 +263,9 @@ function ResultCard({ s, r, par }: { s: GameState; r: Result; par: number | null
     let live = true;
     const draw = async () => {
       try {
+        // fonts.ready only waits for fonts the page already uses, and a theme may not
+        // use the pixel fonts, so ask for each font the card draws with.
+        await Promise.all(['700 44px "Pixelify Sans"', '20px Silkscreen', '700 64px "JetBrains Mono"'].map((f) => document.fonts?.load(f)));
         await document.fonts?.ready;
       } catch {
         /* draw with fallback fonts */
