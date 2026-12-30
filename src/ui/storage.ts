@@ -1,6 +1,6 @@
 import type { Decision, GameConfig, Mode as GameMode } from '../engine';
 
-export type Mode = 'daily' | 'practice';
+export type Mode = 'daily' | 'practice' | 'weekly' | 'challenge';
 
 export interface SavedRun {
   seed: string;
@@ -8,6 +8,8 @@ export interface SavedRun {
   /** Missing on runs saved before modes existed: those are Medium, normal market. */
   config?: GameConfig;
   decisions: Decision[];
+  /** A friend's score to beat, for runs started from a challenge link. */
+  target?: { payout: number; name: string };
 }
 
 const RUN_KEY = 'burnrate:run';

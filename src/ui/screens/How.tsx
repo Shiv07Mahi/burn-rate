@@ -19,7 +19,7 @@ export function HowScreen() {
         <h1 className="display text-4xl">How the engine works</h1>
         <p className="mt-2 max-w-prose text-dim">
           One month is one step of a pure function: <code className="num">resolve(state, decision) → state</code>. The same TypeScript engine runs in your browser,
-          in the leaderboard API that checks your score, and in the simulation harness. Every number below is live from{' '}
+          in the expert bot that sets each day's par, and in the simulation harness. Every number below is live from{' '}
           <a className="text-accent underline" href={`${REPO}/blob/main/src/engine/params.ts`} target="_blank" rel="noreferrer">params.ts</a>.
           The full source is on <a className="text-accent underline" href={REPO} target="_blank" rel="noreferrer">GitHub</a>.
         </p>
@@ -45,7 +45,7 @@ new organic     = (${P.growth.organicBase} + ${P.growth.organicPerCustomer} x cu
 new customers   = (ads + sales + organic) x price conversion x (1 + noise)   noise in ±${P.growth.noise * 100}%
 churn           = base churn x (1.5 - quality / 100) x price elasticity x shocks + churn points
 quality next    = quality + ${P.quality.perEngineer} x ramped engineers - ${P.quality.decay} (tech debt)`}</F>
-        <p className="text-sm text-dim">Hires ramp for {P.growth.rampMonths} months before they produce anything. Price elasticity and price conversion are lookup tables with straight-line interpolation, so the browser and the server compute identical numbers.</p>
+        <p className="text-sm text-dim">Hires ramp for {P.growth.rampMonths} months before they produce anything. Price elasticity and price conversion are lookup tables with straight-line interpolation, so every browser computes identical numbers.</p>
         <div className="mt-2 grid gap-4 sm:grid-cols-2">
           <Table head={['Price vs start', 'Churn x']} rows={P.elasticity.map(([x, y]) => [`${x}x`, `${y}`])} />
           <Table head={['Price vs start', 'New customers x']} rows={P.conversion.map(([x, y]) => [`${x}x`, `${y}`])} />
@@ -91,7 +91,7 @@ S_inv   = f x S_post`}</F>
 
       <Panel title="Randomness and fairness">
         <p className="text-sm">The daily seed is <code className="num">burnrate-YYYY-MM-DD</code> in UTC. cyrb128 hashes it with a stream name and month, and sfc32 turns that into random numbers. There is one stream each for the company, offers, events, noise, deals and VCs, so a different move in month 7 never changes your luck in month 8.</p>
-        <p className="mt-2 text-sm text-dim">Game logic only uses + - x /, floor, round, min and max. No power functions, no clock, no Math.random. When you submit, the server replays your decision list from the seed and computes the score itself. It never trusts a score sent by the browser.</p>
+        <p className="mt-2 text-sm text-dim">Game logic only uses + - x /, floor, round, min and max. No power functions, no clock, no Math.random. A challenge link carries only the seed and the settings, so your friend replays exactly the same company with exactly the same luck.</p>
       </Panel>
 
       <Panel title={`Moves (${MOVE_IDS.length})`}>

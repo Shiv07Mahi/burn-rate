@@ -114,9 +114,9 @@ export function Meter({ value, max = 100, label, tone }: { value: number; max?: 
 }
 
 /** Counts a number up or down when it changes. */
-export function useTween(target: number, ms = 450): number {
-  const [v, setV] = useState(target);
-  const from = useRef(target);
+export function useTween(target: number, ms = 450, startFrom?: number): number {
+  const [v, setV] = useState(startFrom ?? target);
+  const from = useRef(startFrom ?? target);
   useEffect(() => {
     const start = performance.now();
     const a = from.current;

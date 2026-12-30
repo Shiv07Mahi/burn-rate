@@ -31,6 +31,15 @@ export const GLOSSARY: Array<[string, string]> = [
   ['Exit offer', 'From month 24, buyers may offer to buy you for a multiple of ARR. Take it and the game ends with that sale.'],
   ['Market era', 'The economy you play in. A boom makes money cheap and buyers keen. Rate hikes and crashes make everything harder. Eras here are made-up scenarios inspired by real periods, not historical data.'],
   ['Rival', 'In rival games, a computer startup chases the same customers. Whoever has the better product wins a bigger share of new signups.'],
+  ['Sector', 'The kind of business: B2B software, a consumer app, fintech or hardware. Each has different prices, margins, churn and investor appetite.'],
+  ['Company quirk', 'Something special about today\'s company, like one customer paying 40% of the revenue, or a great product with no sales team.'],
+  ['Hire trait', 'Every hire has a personality. A 10x engineer does twice the work but wears the team out. A mentor does a bit less but lifts everyone.'],
+  ['Savings', 'Your own money. While founder salaries are cut, you pay your rent from it. When it runs out, salaries come back.'],
+  ['Stagnation', 'Growing less than 15% in 6 months. Good people leave a company that is not going anywhere.'],
+  ['Pivot', 'Changing the market you sell to. You lose customers, but the product and growth reset in your favour. Once per game.'],
+  ['IPO', 'Going public on a stock exchange. Reach $3M of yearly revenue by month 36 and you get a bigger valuation.'],
+  ['Par', 'What the expert bot made on the same company with the same luck. Beat it and you played better than a computer that plans 6 months ahead.'],
+  ['VC personality', 'Patient VCs pay fair and forgive a short runway. Sharks say yes often but pay less. Hype chasers pay up for fast growth.'],
 ];
 
 /** When each move tends to be a good idea. Easy mode shows these on every card. */
@@ -51,6 +60,8 @@ export const MOVE_HINTS: Record<string, string> = {
   layoff: 'Only when runway is short and a hire has not paid off. Morale takes a big hit.',
   venture_debt: 'Good to stretch runway to the next round. It has to be paid back, with interest.',
   pitch: 'Good when MRR and growth clear the bar. Raise with 6+ months of runway so you are not desperate.',
+  pivot: 'A last big swing when growth has stalled or the product is far behind the market. Once per game.',
+  restore_salaries: 'Good before your co-founder runs out of patience, or once you have raised money.',
 };
 
 export function Glossary({ onClose }: { onClose: () => void }) {

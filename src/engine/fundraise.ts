@@ -92,7 +92,17 @@ function feedback(f: Factors): string {
   return line;
 }
 
-const VC_NAMES = ['Northgate Ventures', 'Lattice Capital', 'Quarry Partners', 'Ember Fund', 'Halcyon VC', 'Tidewater Capital', 'Bramble Ventures', 'Sable Partners'];
+export type Persona = 'patient' | 'shark' | 'hype';
+export const VC_PERSONA: Record<string, Persona> = {
+  'Northgate Ventures': 'patient', 'Lattice Capital': 'shark', 'Quarry Partners': 'hype', 'Ember Fund': 'patient',
+  'Halcyon VC': 'hype', 'Tidewater Capital': 'shark', 'Bramble Ventures': 'patient', 'Sable Partners': 'shark',
+};
+export const PERSONA_LABEL: Record<Persona, { name: string; text: string }> = {
+  patient: { name: 'Patient', text: 'Backs founders for the long run. Does not punish a short runway, pays a fair price.' },
+  shark: { name: 'Shark', text: 'Says yes more often, but stretches less on price. Watch the terms.' },
+  hype: { name: 'Hype chaser', text: 'Pays up for fast growth and loses interest fast when growth stalls.' },
+};
+const VC_NAMES = Object.keys(VC_PERSONA);
 
 export interface RoundResult {
   stageName: string;
@@ -120,13 +130,27 @@ export function computeRound(s: GameState): RoundOffer {
     const roll = r();
     const name = pickOne(r, names);
     names.splice(names.indexOf(name), 1);
-    const u = 0.85 + r() * 0.5; // how far above their own price this VC will stretch
-    if (roll >= chance) {
-      fb.push(`${name} passed. ${feedback(f)}`);
+    const persona = VC_PERSONA[name];
+    const memory = s.vcMemory[name] ?? 0;
+    const growthPull = clamp(f.G / 1.3, 0.8, 1.3);
+    let myChance = chance + 0.12 * memory;
+    if (persona === 'shark') myChance += 0.05;
+    if (persona === 'hype') myChance += (growthPull - 1) * 0.6;
+    const r2 = r();
+    // How far above the fair price this VC will stretch.
+    let u = 0.85 + r2 * 0.5;
+    if (persona === 'patient') u = 0.95 + r2 * 0.4;
+    if (persona === 'shark') u = 0.8 + r2 * 0.3;
+    if (persona === 'hype') u = (0.85 + r2 * 0.5) * growthPull;
+    if (persona === 'patient' && f.fDesperation < 1) u /= f.fDesperation;
+    u *= 1 + 0.05 * memory;
+    const note = memory > 0 ? ' They liked working with you last time.' : memory < 0 ? ' They remember how the last round went.' : '';
+    if (roll >= clamp(myChance, F.vcMinChance, F.vcMaxChance)) {
+      fb.push(`${name} (${PERSONA_LABEL[persona].name.toLowerCase()}) passed. ${feedback(f)}${note}`);
       continue;
     }
-    vcs.push({ investor: name, template, reservation: Math.round(pre * u) });
-    fb.push(`${name} is interested. ${feedback(f)}`);
+    vcs.push({ investor: name, template, reservation: Math.round(pre * u), persona });
+    fb.push(`${name} (${PERSONA_LABEL[persona].name.toLowerCase()}) is interested. ${feedback(f)}${note}`);
   }
   if (f.fDesperation < 1) fb.push('Every VC noticed you have under 3 months of cash. That cost you 20% on price.');
   if (vcs.length === 0) fb.unshift('No term sheets. You cleared the bar, but nobody bit this time.');

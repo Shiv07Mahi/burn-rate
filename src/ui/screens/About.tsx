@@ -7,14 +7,14 @@ import { COIN, FLAME, ICONS, TROPHY, type Sprite } from '../pixel/sprites';
 const TECH = ['TypeScript', 'React', 'Vite', 'Tailwind', 'Canvas pixel art', 'Recharts', 'Vitest', 'fast-check', 'Playwright', 'Vercel Functions', 'Upstash Redis', 'Claude'];
 
 const INSIDE: Array<{ n: string; title: string; text: string; sprite: Sprite }> = [
-  { n: '01', title: 'The engine', sprite: FLAME[0], text: 'One pure TypeScript function moves the company forward a month: revenue, costs, customers, churn, quality and morale. The same code runs in your browser, on the leaderboard server and in the simulation harness.' },
+  { n: '01', title: 'The engine', sprite: FLAME[0], text: 'One pure TypeScript function moves the company forward a month: revenue, costs, customers, churn, quality and morale. The same code runs your game, the expert bot that sets each day\'s par, and the simulation harness.' },
   { n: '02', title: 'The market', sprite: ICONS.building, text: `${EVENTS.length} events, from a viral week to a security breach, plus a market that expects a better product every month. Fall behind it and customers leave faster.` },
   { n: '03', title: 'The money', sprite: COIN, text: 'Three VCs judge your growth, burn multiple and margin, then offer real term sheets. The option pool shuffle, liquidation preferences and a full exit waterfall decide what you actually walk away with.' },
-  { n: '04', title: 'The board', sprite: TROPHY, text: 'Everyone plays the same company with the same luck each day. The server replays every submitted run from its seed and the list of moves, so no score can be faked.' },
+  { n: '04', title: 'Same luck for everyone', sprite: TROPHY, text: 'Everyone plays the same company with the same luck each day. Challenge links replay a run exactly, and an expert bot plays every company to set the par.' },
 ];
 
 const DATA: Array<[string, string]> = [
-  ['No trusted scores', 'The browser sends moves, never a score. The server replays the game with the same engine and computes the result itself.'],
+  ['Deterministic luck', 'Every random draw is keyed by seed, purpose and month, so a different move in month 7 never changes your luck in month 8.'],
   ['Seeded luck', 'Every random draw comes from a stream keyed by the day, its purpose and the month. A different move in month 7 never changes your luck in month 8.'],
   ['Balanced by simulation', `Six bots play ${stats.games.toLocaleString('en-US')} games each on every mode per balance pass. Every tunable number lives in one file.`],
   ['Every formula public', 'Cash flow, unit economics, valuation, dilution and the exit waterfall are all on the engine page, with live values.'],

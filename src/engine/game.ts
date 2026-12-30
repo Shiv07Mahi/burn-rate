@@ -6,7 +6,7 @@ import { EVENTS, EVENT_BY_ID, applyEventChoice } from './events';
 import { computeRound, sheetsFor } from './fundraise';
 import { DEFAULT_CONFIG, ERAS, MODES, type GameConfig } from './config';
 import { mrrOf } from './economics';
-import { balancedPolicy } from './rival';
+import { rivalPolicy } from './rival';
 import { MOVES, MOVE_IDS } from './moves';
 import { pickOne, pickWeighted, rng } from './rng';
 import { finalize } from './score';
@@ -14,7 +14,7 @@ import type { Decision, GameState, MoveId, Turn } from './state';
 import { bumpMorale, clamp, clone, usd } from './util';
 
 /** Events that only help. Easy mode's calm first months draw only these. */
-export const GOOD_EVENTS = new Set(['viral_week', 'press_feature', 'hot_market', 'hiring_cools', 'referral_wave', 'big_logo_pilot']);
+export const GOOD_EVENTS = new Set(['viral_week', 'press_feature', 'hot_market', 'hiring_cools', 'referral_wave', 'big_logo_pilot', 'discount_returns', 'hype_conference']);
 
 interface Shock { title: string; apply: (s: GameState) => void }
 /** Hard mode's unannounced shocks: no choice, no warning. */
@@ -122,6 +122,7 @@ export function resolve(prev: GameState, d: Decision, turn: Turn = beginTurn(pre
       s.stagesRaised.push(P.fundraise.stages[sh.stage].name);
       bumpMorale(s, P.morale.raise);
       s.log.push(`Raised ${usd(sh.raise)} at ${usd(sh.pre)} pre-money from ${sh.investor}`);
+      s.vcMemory[sh.investor] = (s.vcMemory[sh.investor] ?? 0) + 1;
       const strikes = s.board?.strikes ?? 0;
       s.board = { target: Math.round(mrrOf(s) * P.board.targetGrowth), deadline: t + P.board.meetingEvery, strikes, confidence: P.board.startConfidence };
       s.log.push(`${sh.investor} joined your board. They want ${usd(s.board.target)} MRR by month ${s.board.deadline}.`);
@@ -129,6 +130,7 @@ export function resolve(prev: GameState, d: Decision, turn: Turn = beginTurn(pre
       s.cooldownUntil = t + P.fundraise.cooldownMonths;
       bumpMorale(s, -4);
       s.log.push('You asked too much. Every interested VC walked.');
+      for (const v of turn.round.vcs) s.vcMemory[v.investor] = (s.vcMemory[v.investor] ?? 0) - 1;
     } else if (n === 0) {
       s.failedRaises += 1;
       s.cooldownUntil = t + P.fundraise.cooldownMonths;
@@ -137,6 +139,7 @@ export function resolve(prev: GameState, d: Decision, turn: Turn = beginTurn(pre
     } else {
       s.cooldownUntil = t + P.fundraise.cooldownMonths;
       s.log.push('Walked away from every term sheet');
+      for (const sh of sheets) s.vcMemory[sh.investor] = (s.vcMemory[sh.investor] ?? 0) - 1;
     }
     s.round = undefined;
   } else {
@@ -242,6 +245,20 @@ export function resolve(prev: GameState, d: Decision, turn: Turn = beginTurn(pre
   const eps = (rng(s.seed, 'noise', t)() * 2 - 1) * P.growth.noise;
   applyMonth(s, eps);
 
+  // A company that stops growing loses its best people.
+  const G6 = P.stagnation;
+  if (t >= G6.fromMonth && (t - G6.fromMonth) % G6.every === 0 && s.history.length > G6.every) {
+    const then = s.history[s.history.length - 1 - G6.every].mrr;
+    const now = s.history[s.history.length - 1].mrr;
+    if (then > 0 && now / then < G6.minGrowth) {
+      s.stagnationStrikes += 1;
+      s.morale = clamp(s.morale + G6.morale, 0, 100);
+      s.quality = Math.max(0, s.quality + G6.quality);
+      if (s.board) s.board.confidence = clamp(s.board.confidence - 15, 0, 100);
+      s.log.push(`Stagnation: MRR grew ${Math.round((now / then - 1) * 100)}% in 6 months. Your best people are leaving. Morale ${G6.morale}, quality ${G6.quality}.`);
+    }
+  }
+
   if (s.rival) stepRival(s, t);
 
   s.effects = s.effects.filter((e) => e.until > t);
@@ -273,7 +290,7 @@ function stepRival(s: GameState, t: number) {
   const news: string[] = [];
   if (!r0.over) {
     const turn = beginTurn(r0);
-    const r1 = resolve(r0, balancedPolicy(r0, turn), turn);
+    const r1 = resolve(r0, rivalPolicy(r0, turn), turn);
     for (const line of r1.log) {
       if (line.startsWith('Raised')) news.push(`${name} ${line.charAt(0).toLowerCase()}${line.slice(1)}.`);
       else if (line.startsWith('Out of cash')) news.push(`${name} ran out of cash and shut down.`);

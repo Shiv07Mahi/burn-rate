@@ -186,6 +186,36 @@ export const PARAMS = {
     zombieArrGrowth: 2,
     endStage: 1, // Series A pricing, no floor, no desperation
     firedMultiple: 3,
+    ipoArr: 3_000_000, // ARR at month 36 that rings the bell
+    ipoMultiple: 1.5, // IPO value = Series A pricing x this
+  },
+  founders: {
+    savings: 30_000,
+    livingCost: 3_000, // a month, paid from savings while salaries are cut
+    cofounderLeavesAfter: 6, // unpaid months before a co-founder walks
+  },
+  stagnation: {
+    fromMonth: 12,
+    every: 6,
+    minGrowth: 1.15, // MRR must grow 15% every 6 months, or the team loses faith
+    morale: -15,
+    quality: -6,
+  },
+  pivot: {
+    fromMonth: 6,
+    cost: 25_000,
+    keepCustomers: 0.6,
+    organicAdd: 1.5,
+    newMult: 1.25,
+    churnMult: 0.9,
+  },
+  hireTraits: {
+    // output weight, morale per month, months to ramp
+    steady: { output: 1, morale: 0, ramp: 2, chance: 0.5 },
+    tenx: { output: 2, morale: -1, ramp: 2, chance: 0.15 },
+    closer: { output: 1.6, morale: -1, ramp: 1, chance: 0.12 },
+    mentor: { output: 0.8, morale: 1, ramp: 2, chance: 0.13 },
+    slow_burn: { output: 1.4, morale: 0, ramp: 4, chance: 0.1 },
   },
   board: {
     targetGrowth: 1.35, // the board wants MRR x 1.35 by the next meeting

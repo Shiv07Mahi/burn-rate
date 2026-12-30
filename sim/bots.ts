@@ -1,12 +1,8 @@
 // Bots for the simulation harness. Each is a policy: (state, turn) -> decision.
 import {
-  MOVES,
-  applyMonth,
-  clone,
   headcount,
   interp,
   mrrOf,
-  PARAMS,
   project,
   sfc32,
   cyrb128,
@@ -15,6 +11,7 @@ import {
   type GameState,
   type MoveId,
   type Turn,
+  expertPolicy,
 } from '../src/engine';
 
 export type Policy = (s: GameState, t: Turn) => Decision;
@@ -127,45 +124,10 @@ const balanced: Bot = {
   },
 };
 
-/** Value of a state six months ahead with no noise and no events. */
-function lookahead(s: GameState, months = 6): number {
-  const x = clone(s);
-  for (let i = 0; i < months && x.month <= PARAMS.months; i++) {
-    const r = applyMonth(x, 0);
-    if (r.cashEnd < 0) return -1e9 + i;
-    x.effects = x.effects.filter((e) => e.until > x.month);
-    x.scheduled = x.scheduled.filter((e) => e.month > x.month);
-    x.prepaid = x.prepaid.filter((e) => e.until > x.month);
-    x.month += 1;
-  }
-  const burn = project(x).runwayBurn;
-  const runway = burn <= 0 ? 24 : x.cash / burn;
-  return mrrOf(x) * Math.min(1, runway / 9);
-}
-
 const greedy: Bot = {
   id: 'greedy',
   name: 'Greedy lookahead',
-  make: () => (s, t) => {
-    const candidates: MoveId[][] = [[]];
-    for (const a of t.offers) candidates.push([a]);
-    for (let i = 0; i < t.offers.length; i++) for (let j = i + 1; j < t.offers.length; j++) candidates.push([t.offers[i], t.offers[j]]);
-    const runway = project(s).runway;
-    let best: MoveId[] = [];
-    let bestV = -Infinity;
-    for (const c of candidates) {
-      if (c.includes('pitch')) continue;
-      const x = clone(s);
-      for (const m of c) if (MOVES[m].eligible(x)) MOVES[m].apply(x);
-      const v = lookahead(x);
-      if (v > bestV) {
-        bestV = v;
-        best = c;
-      }
-    }
-    if (runway < 10 && t.offers.includes('pitch')) best = (['pitch', ...best.filter((m) => m !== 'pitch')] as MoveId[]).slice(0, 2);
-    return { moves: best, event: t.event?.choices ? 'A' : undefined, sheet: t.sheets ? cleanFirst(t) : undefined };
-  },
+  make: () => expertPolicy,
 };
 
 export const BOTS: Bot[] = [randomBot, doNothing, growth, frugal, balanced, greedy];

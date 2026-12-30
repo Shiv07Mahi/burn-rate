@@ -1,9 +1,35 @@
 // Progress lives in this browser and, if you sign in, in your account too.
 // Unlocks and badges only grow, and best scores only go up.
 import { useSyncExternalStore } from 'react';
-import { PARAMS, type Mode } from '../engine';
+import { PARAMS, type Decision, type GameConfig, type Mode } from '../engine';
 
-export type Theme = 'pixel' | 'future';
+export const THEMES = ['pixel', 'future', 'terminal', 'ledger', 'blueprint'] as const;
+export type Theme = (typeof THEMES)[number];
+export const THEME_INFO: Record<Theme, { name: string; blurb: string }> = {
+  pixel: { name: 'Pixel', blurb: 'Hand-drawn pixel art at night. The default.' },
+  future: { name: 'Futuristic', blurb: 'Neon holograms on a moving grid.' },
+  terminal: { name: 'Terminal', blurb: 'Green phosphor on a 1980s trading screen.' },
+  ledger: { name: 'Ledger', blurb: 'Salmon paper and serif type, like a financial newspaper. A light theme.' },
+  blueprint: { name: 'Blueprint', blurb: 'White lines on engineering blue.' },
+};
+
+export type RunKind = 'daily' | 'practice' | 'weekly' | 'challenge';
+
+/** One finished run. Decisions stay in this browser (for replays and ghosts); the rest syncs to your account. */
+export interface HistoryEntry {
+  id: string;
+  date: string;
+  kind: RunKind;
+  mode: Mode;
+  seed: string;
+  company: string;
+  outcome: string;
+  payout: number;
+  month: number;
+  peakMrr: number;
+  decisions?: Decision[];
+  config?: GameConfig;
+}
 
 export interface Progress {
   hardUnlocked: boolean;
@@ -12,6 +38,10 @@ export interface Progress {
   games: number;
   theme: Theme;
   music: boolean;
+  history: HistoryEntry[];
+  streak: number;
+  lastDaily: string;
+  cosmetics: { office: string; outfit: string };
 }
 
 export interface Account {
@@ -24,7 +54,8 @@ interface State {
   account: Account | null;
 }
 
-const EMPTY: Progress = { hardUnlocked: false, badges: [], best: {}, games: 0, theme: 'pixel', music: false };
+const EMPTY: Progress = { hardUnlocked: false, badges: [], best: {}, games: 0, theme: 'pixel', music: false, history: [], streak: 0, lastDaily: '', cosmetics: { office: 'default', outfit: 'default' } };
+export const HISTORY_DAYS = 30;
 const PKEY = 'burnrate:progress';
 const AKEY = 'burnrate:account';
 /** The payout on Medium that unlocks Hard. */
@@ -66,16 +97,35 @@ export const useAccount = () => useSyncExternalStore(subscribe, () => state.acco
 export const getProgress = () => state.progress;
 export const getAccount = () => state.account;
 
+const dayOffset = (iso: string, days: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+export const todayIso = () => new Date().toISOString().slice(0, 10);
+
+/** Union by id, newest first, last 30 days. Local entries keep their decisions. */
+export function mergeHistory(a: HistoryEntry[], b: HistoryEntry[]): HistoryEntry[] {
+  const cutoff = dayOffset(todayIso(), -HISTORY_DAYS);
+  const byId = new Map<string, HistoryEntry>();
+  for (const e of [...a, ...b]) {
+    const prev = byId.get(e.id);
+    byId.set(e.id, prev ? { ...e, ...prev, decisions: prev.decisions ?? e.decisions, config: prev.config ?? e.config } : e);
+  }
+  return [...byId.values()].filter((e) => e.date >= cutoff).sort((x, y) => (x.date < y.date ? 1 : x.date > y.date ? -1 : x.id < y.id ? 1 : -1)).slice(0, 120);
+}
+
 export function merge(a: Progress, b: Partial<Progress>): Progress {
   const best = { ...a.best };
   for (const [m, v] of Object.entries(b.best ?? {})) best[m as Mode] = Math.max(best[m as Mode] ?? 0, v ?? 0);
+  const later = (b.lastDaily ?? '') > a.lastDaily;
   return {
     hardUnlocked: a.hardUnlocked || !!b.hardUnlocked,
     badges: [...new Set([...a.badges, ...(b.badges ?? [])])],
     best,
     games: Math.max(a.games, b.games ?? 0),
-    theme: b.theme ?? a.theme,
+    theme: (THEMES as readonly string[]).includes(b.theme ?? '') ? b.theme! : a.theme,
     music: b.music ?? a.music,
+    history: mergeHistory(a.history ?? [], b.history ?? []),
+    streak: later ? b.streak ?? a.streak : Math.max(a.streak, a.lastDaily === b.lastDaily ? b.streak ?? 0 : 0),
+    lastDaily: later ? b.lastDaily! : a.lastDaily,
+    cosmetics: { ...a.cosmetics, ...(b.cosmetics ?? {}) },
   };
 }
 
@@ -92,11 +142,27 @@ function setProgress(next: Progress) {
 
 export const updateProgress = (patch: Partial<Progress>) => setProgress({ ...state.progress, ...patch });
 
+/** The days in a row, up to today, with a finished daily run. */
+export function streakAfter(p: Progress, date: string): number {
+  if (p.lastDaily === date) return p.streak;
+  if (p.lastDaily === dayOffset(date, -1)) return p.streak + 1;
+  return 1;
+}
+
 /** Record a finished game. Returns true if this game unlocked Hard. */
-export function recordFinish(mode: Mode, payout: number, badges: string[]): boolean {
+export function recordFinish(entry: Omit<HistoryEntry, 'id'>, badges: string[]): boolean {
   const p = state.progress;
+  const mode = entry.mode;
+  const payout = entry.payout;
   const unlocks = mode === 'medium' && payout >= HARD_UNLOCK_PAYOUT && !p.hardUnlocked;
-  setProgress(merge({ ...p, games: p.games + 1 }, { hardUnlocked: unlocks || p.hardUnlocked, badges, best: { [mode]: payout } }));
+  const id = `${entry.date}-${entry.kind}-${mode}-${entry.seed.slice(-10)}-${Math.random().toString(36).slice(2, 8)}`;
+  const daily = entry.kind === 'daily';
+  const next = merge({ ...p, games: p.games + 1, history: mergeHistory(p.history, [{ ...entry, id }]) }, { hardUnlocked: unlocks || p.hardUnlocked, badges, best: { [mode]: payout } });
+  if (daily) {
+    next.streak = streakAfter(p, entry.date);
+    next.lastDaily = entry.date;
+  }
+  setProgress(next);
   return unlocks;
 }
 
@@ -112,7 +178,9 @@ async function call(path: string, init: RequestInit = {}) {
 
 async function push() {
   try {
-    const data = await call('/api/progress', { method: 'PUT', body: JSON.stringify(state.progress) });
+    // Decisions stay in this browser; only the summary of each run syncs.
+    const body = { ...state.progress, history: state.progress.history.map(({ decisions: _d, config: _c, ...e }) => e) };
+    const data = await call('/api/progress', { method: 'PUT', body: JSON.stringify(body) });
     if (data.progress) {
       state = { ...state, progress: merge(state.progress, data.progress as Progress) };
       write(PKEY, state.progress);
@@ -123,14 +191,16 @@ async function push() {
   }
 }
 
-export async function authenticate(action: 'login' | 'register', username: string, password: string): Promise<void> {
-  const data = await call('/api/auth', { method: 'POST', body: JSON.stringify({ action, username, password }) });
+/** Sign in, sign up or reset with a recovery code. Returns a new recovery code when there is one to show. */
+export async function authenticate(action: 'login' | 'register' | 'recover', username: string, password: string, code?: string): Promise<string | undefined> {
+  const data = await call('/api/auth', { method: 'POST', body: JSON.stringify({ action, username, password, code }) });
   const account = { username: String(data.username), token: String(data.token) };
   state = { account, progress: merge(state.progress, (data.progress ?? {}) as Partial<Progress>) };
   write(AKEY, account);
   write(PKEY, state.progress);
   emit();
   await push();
+  return typeof data.recoveryCode === 'string' ? data.recoveryCode : undefined;
 }
 
 export function signOut() {

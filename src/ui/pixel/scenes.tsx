@@ -1,3 +1,5 @@
+import { useProgress } from '../progress';
+import { dress, outfitById, skinById } from './cosmetics';
 import type { GameState } from '../../engine';
 import { headcount } from '../../engine';
 import { drawSprite, hash, rect, usePixelCanvas } from './draw';
@@ -111,14 +113,21 @@ const CREW: Record<string, Array<[Sprite, Sprite]>> = {
 
 /** The in-game office: the team at their desks, servers, the cash pile and a
  * fire barrel that burns as hot as your net burn. */
+const TRAIT_PIP: Record<string, string> = { tenx: '#ffd23f', closer: '#ff7a29', mentor: '#5cf28a', slow_burn: '#7df9ff' };
+
 export function OfficeScene({ s, netBurn, mrr, runway }: { s: GameState; netBurn: number; mrr: number; runway: number }) {
   const W = 240;
   const H = 120;
-  const crew: Array<{ kind: string; idx: number }> = [];
+  const cos = useProgress().cosmetics;
+  const skin = skinById(cos.office);
+  const outfit = outfitById(cos.outfit);
+  const crew: Array<{ kind: string; idx: number; trait?: string }> = [];
   for (let i = 0; i < s.founders; i++) crew.push({ kind: 'founder', idx: i });
-  for (let i = 0; i < headcount(s, 'engineer'); i++) crew.push({ kind: 'engineer', idx: i });
-  for (let i = 0; i < headcount(s, 'rep'); i++) crew.push({ kind: 'rep', idx: i });
-  for (let i = 0; i < headcount(s, 'marketer'); i++) crew.push({ kind: 'marketer', idx: i });
+  const byRole = (role: string) => s.hires.filter((h) => h.role === role);
+  byRole('engineer').forEach((h, i) => crew.push({ kind: 'engineer', idx: i, trait: h.trait }));
+  byRole('rep').forEach((h, i) => crew.push({ kind: 'rep', idx: i, trait: h.trait }));
+  byRole('marketer').forEach((h, i) => crew.push({ kind: 'marketer', idx: i, trait: h.trait }));
+  void headcount;
   const shown = crew.slice(0, 8);
   const extra = crew.length - shown.length;
   const servers = 1 + Math.min(3, Math.floor(s.quality / 30));
@@ -128,8 +137,8 @@ export function OfficeScene({ s, netBurn, mrr, runway }: { s: GameState; netBurn
 
   const { ref } = usePixelCanvas(W, H, (ctx, frame) => {
     // Back wall and window
-    rect(ctx, 0, 0, W, 70, '#161a33');
-    rect(ctx, 0, 66, W, 4, '#0f1226');
+    rect(ctx, 0, 0, W, 70, skin.wall);
+    rect(ctx, 0, 66, W, 4, skin.trim);
     rect(ctx, 70, 8, 120, 38, '#0b0d1a');
     ctx.save();
     ctx.beginPath();
@@ -146,15 +155,15 @@ export function OfficeScene({ s, netBurn, mrr, runway }: { s: GameState; netBurn
     rect(ctx, 214, 10, 8, 4, '#262a4a');
     rect(ctx, 215, 6, 6, 4, on ? alarm : '#3a3f6b');
     // Sign
-    ctx.fillStyle = '#5cf28a';
+    ctx.fillStyle = skin.sign;
     ctx.font = '8px Silkscreen, monospace';
     ctx.textBaseline = 'top';
     ctx.fillText(s.company.name.toUpperCase().slice(0, 12), 8, 10);
     ctx.fillStyle = '#5d6394';
     ctx.fillText(`MONTH ${Math.min(s.month, 36)}`, 8, 22);
     // Floor
-    rect(ctx, 0, 70, W, 50, '#262a4a');
-    for (let y = 70; y < H; y += 6) for (let x = (y / 6) % 2 === 0 ? 0 : 6; x < W; x += 12) rect(ctx, x, y, 6, 6, '#2c3154');
+    rect(ctx, 0, 70, W, 50, skin.floor);
+    for (let y = 70; y < H; y += 6) for (let x = (y / 6) % 2 === 0 ? 0 : 6; x < W; x += 12) rect(ctx, x, y, 6, 6, skin.tile);
     // Servers on the left
     for (let i = 0; i < servers; i++) drawSprite(ctx, SERVER[(frame + i) % 2], 4 + i * 10, 52);
     // Desks and crew, two rows of four
@@ -164,8 +173,10 @@ export function OfficeScene({ s, netBurn, mrr, runway }: { s: GameState; netBurn
       const x = 50 + col * 34;
       const y = 58 + row * 28;
       const frames = CREW[c.kind][c.idx % CREW[c.kind].length];
-      const sp = frames[(frame + i * 2) % 8 < 4 ? 0 : 1];
+      const sp0 = frames[(frame + i * 2) % 8 < 4 ? 0 : 1];
+      const sp = c.kind === 'founder' ? dress(sp0, outfit) : sp0;
       drawSprite(ctx, sp, x + 4, y - 2);
+      if (c.trait && TRAIT_PIP[c.trait]) rect(ctx, x + 2, y - 4, 2, 2, TRAIT_PIP[c.trait]);
       drawSprite(ctx, DESK, x, y + 6);
       // Mood bubble
       if ((frame + i * 5) % 30 < 10) {

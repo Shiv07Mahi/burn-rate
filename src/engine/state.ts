@@ -1,14 +1,19 @@
 // Types for the whole game. GameRecord = { seed, decisions } is the whole
 // save file and the whole leaderboard submission.
 
-import type { GameConfig } from './config';
+import type { GameConfig, Trait } from './config';
 
 export type Role = 'engineer' | 'rep' | 'marketer';
+
+export type HireTrait = 'steady' | 'tenx' | 'closer' | 'mentor' | 'slow_burn';
 
 export interface Hire {
   role: Role;
   hiredMonth: number;
   salary: number;
+  /** Missing on hires made before traits existed: treated as steady. */
+  name?: string;
+  trait?: HireTrait;
 }
 
 export type EffectKind =
@@ -32,7 +37,7 @@ export interface Effect {
   source: string;
 }
 
-export type ScheduledKind = 'quality' | 'cash' | 'enterpriseRoll' | 'pilotRoll';
+export type ScheduledKind = 'quality' | 'cash' | 'enterpriseRoll' | 'pilotRoll' | 'whaleLeaves';
 
 export interface Scheduled {
   month: number;
@@ -95,7 +100,7 @@ export interface Round {
   closeMonth: number;
 }
 
-export type Outcome = 'dead' | 'acquired' | 'zombie' | 'survivor' | 'fired';
+export type Outcome = 'dead' | 'acquired' | 'zombie' | 'survivor' | 'fired' | 'ipo';
 
 export interface MonthRecord {
   month: number;
@@ -189,6 +194,18 @@ export interface GameState {
   competitionMult: number;
   complianceDelayed: boolean;
   eventFires: Record<string, number>;
+  /** Company quirk, set at the start. */
+  trait: Trait;
+  /** Story flags: month something happened, for events with consequences. */
+  flags: Record<string, number>;
+  /** Months in a row with founders unpaid. */
+  unpaidMonths: number;
+  /** The founders' own savings, which pay their rent while salaries are cut. */
+  savings: number;
+  pivoted: boolean;
+  /** How each VC remembers you: + for signing, - for walking or overreaching. */
+  vcMemory: Record<string, number>;
+  stagnationStrikes: number;
   history: MonthRecord[];
   peakMrr: number;
   log: string[];
@@ -210,7 +227,9 @@ export type MoveId =
   | 'cut_salaries'
   | 'layoff'
   | 'venture_debt'
-  | 'pitch';
+  | 'pitch'
+  | 'pivot'
+  | 'restore_salaries';
 
 export type Choice = 'A' | 'B';
 
@@ -241,6 +260,7 @@ export interface EventView {
 export interface VcOffer {
   investor: string;
   template: SheetTemplate;
+  persona?: 'patient' | 'shark' | 'hype';
   /** The most this VC will pay, as a pre-money valuation. Hidden in the game. */
   reservation: number;
 }

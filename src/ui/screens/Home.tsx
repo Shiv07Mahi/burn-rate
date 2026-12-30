@@ -1,34 +1,46 @@
-import { useEffect, useMemo, useState } from 'react';
-import { EVENTS, MOVE_IDS, dailySeed, monthMath, mrrOf, newGame, runwayMonths } from '../../engine';
+import { useMemo } from 'react';
+import { EVENTS, MODES, MOVE_IDS, SECTORS, TRAITS, dailyConfig, dailySeed, monthMath, mrrOf, newGame, runwayMonths } from '../../engine';
 import stats from '../../sim-stats.json';
-import { fetchLeaderboard, type LeaderRow } from '../api';
+import { useProgress } from '../progress';
+import type { ChallengeLink } from '../App';
 import { Button, Eyebrow, Frame } from '../components/ui';
 import { months, usd } from '../format';
 import { HeroScene, SpriteIcon } from '../pixel/scenes';
 import { COIN, FLAME, ICONS, SWEAT } from '../pixel/sprites';
-import { deviceId, todayUtc, type SavedRun } from '../storage';
+import { todayUtc, type SavedRun } from '../storage';
 import type { Route } from '../App';
 import { ModePicker, type StartKind } from '../components/ModePicker';
 import type { GameConfig } from '../../engine';
 
-export function HomeScreen({ onStart, run, onResume, onGo }: {
+export function HomeScreen({ onStart, run, onResume, onGo, challenge, onChallenge, onDismissChallenge }: {
   onStart: (kind: StartKind, config: GameConfig) => void; run: SavedRun | null; onResume: () => void; onGo: (r: Route) => void;
+  challenge: ChallengeLink | null; onChallenge: (c: ChallengeLink) => void; onDismissChallenge: () => void;
 }) {
   const today = todayUtc();
-  const s = useMemo(() => newGame(dailySeed(today)), [today]);
+  const s = useMemo(() => newGame(dailySeed(today), dailyConfig('medium', today)), [today]);
+  const progress = useProgress();
+  const recent = progress.history.slice(0, 5);
   const runway = runwayMonths(s.cash, monthMath(s, 0).runwayBurn);
-  const [top, setTop] = useState<LeaderRow[] | null>(null);
-
-  useEffect(() => {
-    fetchLeaderboard(today, deviceId())
-      .then((lb) => setTop(lb.top.slice(0, 5)))
-      .catch(() => setTop(null));
-  }, [today]);
 
   const resumable = run && run.decisions.length > 0;
 
   return (
     <div className="grid gap-14">
+      {challenge && (
+        <Frame hot="fire" className="relative z-10">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <Eyebrow>Challenge</Eyebrow>
+              <p className="display mt-1 text-2xl">{challenge.name} took home {usd(challenge.payout)} on this company. Can you beat it?</p>
+              <p className="text-sm text-dim">Same company, same luck, {MODES[challenge.config.mode].name} mode{challenge.config.sector ? `, ${SECTORS[challenge.config.sector].name}` : ''}.</p>
+            </div>
+            <div className="flex gap-3">
+              <Button kind="fire" onClick={() => onChallenge(challenge)} testId="accept-challenge">Take the challenge</Button>
+              <Button kind="ghost" onClick={onDismissChallenge}>Not now</Button>
+            </div>
+          </div>
+        </Frame>
+      )}
       {/* Hero */}
       <section className="relative -mx-4 -mt-6 overflow-hidden">
         <div className="scanlines absolute inset-0">
@@ -56,6 +68,10 @@ export function HomeScreen({ onStart, run, onResume, onGo }: {
           <Frame className="bg-panel/95" title={<span>Today's company · <span className="num normal-case">{today}</span></span>}>
             <div className="display text-3xl">{s.company.name}</div>
             <div className="text-sm text-dim">{s.company.product}</div>
+            <div className="pix mt-2 flex flex-wrap gap-2 text-[10px] uppercase">
+              <span className="bg-panel2 px-2 py-0.5 text-cyan">{SECTORS[s.config.sector ?? 'saas'].name}</span>
+              <span className="bg-panel2 px-2 py-0.5 text-warn" title={TRAITS[s.trait].blurb}>{TRAITS[s.trait].name}</span>
+            </div>
             <dl className="mt-5 grid grid-cols-2 gap-4">
               <Stat k="Cash" v={usd(s.cash)} />
               <Stat k="Runway" v={`${months(runway)} mo`} tone="text-accent" />
@@ -63,19 +79,20 @@ export function HomeScreen({ onStart, run, onResume, onGo }: {
               <Stat k="Customers" v={`${Math.round(s.customers)} at ${usd(s.arpu)}`} />
             </dl>
             <div className="mt-5 border-t-2 border-line pt-4">
-              <div className="pix mb-2 text-[11px] uppercase text-dim">Today's board</div>
-              {top && top.length > 0 ? (
+              <div className="pix mb-2 flex justify-between text-[11px] uppercase text-dim"><span>Your last runs</span>{progress.streak > 0 && <span className="text-fire">🔥 {progress.streak} day streak</span>}</div>
+              {recent.length > 0 ? (
                 <ol className="grid gap-1 text-sm">
-                  {top.map((r) => (
-                    <li key={r.rank} className="flex justify-between gap-3">
-                      <span><span className="num mr-2 text-dim">{r.rank}</span>{r.nickname}</span>
+                  {recent.map((r) => (
+                    <li key={r.id} className="flex justify-between gap-3">
+                      <span className="truncate"><span className="num mr-2 text-dim">{r.date.slice(5)}</span>{r.company}</span>
                       <span className="num">{r.outcome === 'dead' ? `died m${r.month}` : usd(r.payout)}</span>
                     </li>
                   ))}
                 </ol>
               ) : (
-                <p className="text-sm text-dim">{top ? 'Nobody has finished today yet. Be first.' : 'The board loads once the site is live.'}</p>
+                <p className="text-sm text-dim">Your runs show up here, and in History, for 30 days.</p>
               )}
+              <button className="pix mt-3 text-[10px] uppercase text-cyan hover:underline" onClick={() => onGo('expert')}>▸ Watch the expert play today's company</button>
             </div>
           </Frame>
         </div>
@@ -107,7 +124,7 @@ export function HomeScreen({ onStart, run, onResume, onGo }: {
           <h2 className="display mt-2 text-3xl sm:text-4xl">A $3M valuation is not $3M.</h2>
           <p className="mt-4 text-dim">
             On a $1M seed at $3M pre-money, investors make you grow the option pool first. You drop from 85% to 58.2%, and your existing shares were really priced at $2.74M.
-            Burn Rate runs that math, plus a monthly cash flow model, unit economics and a full exit waterfall, in one pure TypeScript engine. The server replays every leaderboard run with it, so nobody can fake a score.
+            Burn Rate runs that math, plus a monthly cash flow model, unit economics and a full exit waterfall, in one pure TypeScript engine. Every challenge link replays the same company with the same luck, so scores compare fairly.
           </p>
           <div className="mt-6 flex flex-wrap gap-4">
             <Button kind="ghost" onClick={() => onGo('engine')}>See every formula</Button>

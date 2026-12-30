@@ -1,14 +1,16 @@
-import { useEffect, useMemo, useState } from 'react';
-import { BADGES, MODES, costliestDecision, earnedBadges, finalize, mrrOf, rivalName, seedDate, shareText, type CostliestDecision, type PlayedGame } from '../../engine';
-import { HARD_UNLOCK_PAYOUT, recordFinish, useAccount } from '../progress';
-import { submitRun } from '../api';
-import { CashChart } from '../components/Charts';
-import { Button, Eyebrow, Frame, Num } from '../components/ui';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  BADGES, DEFAULT_CONFIG, MODES, SECTORS, TRAITS, beginTurn, costliestDecision, earnedBadges, expertGame, finalize, mrrOf, newGame, ownership,
+  playGame, resolve, rivalName, shareText, type CostliestDecision, type GameState, type MonthRecord, type PlayedGame, type Result,
+} from '../../engine';
+import { CashChart, OwnershipChart } from '../components/Charts';
+import { Button, Eyebrow, Frame, Num, useTween } from '../components/ui';
 import { WaterfallBar } from '../components/WaterfallBar';
 import { usd } from '../format';
 import { SpriteIcon } from '../pixel/scenes';
-import { HANDSHAKE, TOMBSTONE, TROPHY, ZOMBIE, type Sprite } from '../pixel/sprites';
-import { deviceId, loadNickname, loadSubmitted, markDailyDone, saveNickname, saveSubmitted, type SavedRun, type SubmittedInfo } from '../storage';
+import { HANDSHAKE, TOMBSTONE, TROPHY, ZOMBIE, COIN, type Sprite } from '../pixel/sprites';
+import { HARD_UNLOCK_PAYOUT, recordFinish, todayIso, useAccount, useProgress, type HistoryEntry } from '../progress';
+import { markDailyDone, type SavedRun } from '../storage';
 
 const OUTCOME: Record<string, { title: string; tone: string; sprite: Sprite; line: string }> = {
   dead: { title: 'Out of cash', tone: 'text-danger', sprite: TOMBSTONE, line: 'The fuse burned out.' },
@@ -16,106 +18,126 @@ const OUTCOME: Record<string, { title: string; tone: string; sprite: Sprite; lin
   zombie: { title: 'Zombie', tone: 'text-warn', sprite: ZOMBIE, line: 'Alive, but barely grew.' },
   survivor: { title: 'You made it', tone: 'text-accent', sprite: TROPHY, line: '36 months. Still standing.' },
   fired: { title: 'Fired', tone: 'text-danger', sprite: TOMBSTONE, line: 'Your board fired you as CEO.' },
+  ipo: { title: 'IPO', tone: 'text-accent', sprite: COIN, line: 'You rang the bell. The company went public.' },
 };
 
-export function EndScreen({ run, played, onLeaderboard, onPractice, onHome }: {
-  run: SavedRun; played: PlayedGame; onLeaderboard: () => void; onPractice: () => void; onHome: () => void;
+/** The best earlier run to race against: same company and mode if you have one, else your best in this mode. */
+function ghostRun(history: HistoryEntry[], run: SavedRun, mode: string, excludeId?: string): { entry: HistoryEntry; history: MonthRecord[] } | null {
+  const pool = history.filter((h) => h.id !== excludeId && h.decisions && h.decisions.length > 0 && h.mode === mode);
+  const same = pool.filter((h) => h.seed === run.seed);
+  const pick = (same.length ? same : pool).sort((a, b) => b.payout - a.payout || b.month - a.month)[0];
+  if (!pick) return null;
+  try {
+    return { entry: pick, history: playGame(pick.seed, pick.decisions!, pick.config ?? DEFAULT_CONFIG).final.history };
+  } catch {
+    return null;
+  }
+}
+
+export function EndScreen({ run, played, onHistory, onPractice, onHome, onExpert }: {
+  run: SavedRun; played: PlayedGame; onHistory: () => void; onPractice: () => void; onHome: () => void; onExpert: () => void;
 }) {
   const s = played.final;
   const r = useMemo(() => finalize(s), [s]);
   const badges = useMemo(() => earnedBadges(s, r), [s, r]);
-  const date = seedDate(run.seed);
   const mode = s.config.mode;
-  const ranked = run.mode === 'daily' && !!date;
   const account = useAccount();
+  const progress = useProgress();
   const [unlocked, setUnlocked] = useState(false);
+  const [entryId, setEntryId] = useState<string | undefined>(undefined);
   const [costly, setCostly] = useState<CostliestDecision | null | 'loading'>('loading');
-  const [submitted, setSubmitted] = useState<SubmittedInfo | null>(() => (ranked && date ? loadSubmitted(date, mode) : null));
-  const [nick, setNick] = useState(loadNickname());
-  const [status, setStatus] = useState<string>('');
-  const [copied, setCopied] = useState(false);
-
-  useEffect(() => {
-    if (ranked && date) markDailyDone(date, mode);
-  }, [ranked, date, mode]);
+  const [par, setPar] = useState<number | null>(null);
+  const [copied, setCopied] = useState<'text' | 'link' | null>(null);
+  const payoutShown = useTween(r.founderPayout, 1600, 0);
 
   // Count each finished game once, even if this screen renders again.
   useEffect(() => {
-    const key = `burnrate:recorded:${run.seed}:${mode}:${run.decisions.length}`;
+    const key = `burnrate:recorded:${run.seed}:${mode}:${run.decisions.length}:${run.mode}`;
+    let seen = false;
     try {
-      if (localStorage.getItem(key)) return;
-      localStorage.setItem(key, '1');
+      seen = !!localStorage.getItem(key);
+      if (!seen) localStorage.setItem(key, '1');
     } catch {
       /* ignore */
     }
-    setUnlocked(recordFinish(mode, r.founderPayout, badges.map((b) => b.id)));
-  }, [run.seed, run.decisions.length, mode, r.founderPayout, badges]);
+    if (run.mode === 'daily') markDailyDone(todayIso(), mode);
+    if (seen) return;
+    setUnlocked(recordFinish({
+      date: todayIso(), kind: run.mode, mode, seed: run.seed, company: s.company.name, outcome: r.outcome,
+      payout: Math.round(r.founderPayout), month: r.deathMonth ?? r.monthsSurvived, peakMrr: Math.round(r.peakMrr),
+      decisions: run.decisions, config: s.config,
+    }, badges.map((b) => b.id)));
+    const latest = progressId();
+    setEntryId(latest);
+  }, [run.seed, run.decisions, run.mode, mode, r, badges, s.company.name, s.config]);
 
   useEffect(() => {
-    const id = window.setTimeout(() => setCostly(costliestDecision(played, run.decisions)), 30);
-    return () => window.clearTimeout(id);
-  }, [played, run.decisions]);
+    const a = window.setTimeout(() => setCostly(costliestDecision(played, run.decisions)), 40);
+    const b = window.setTimeout(() => {
+      const x = expertGame(newGame(run.seed, s.config), beginTurn, resolve);
+      setPar(finalize(x.final).founderPayout);
+    }, 80);
+    return () => {
+      window.clearTimeout(a);
+      window.clearTimeout(b);
+    };
+  }, [played, run.decisions, run.seed, s.config]);
 
-  const share = shareText(s, r, { url: window.location.origin, percentile: submitted?.percentile });
+  const ghost = useMemo(() => ghostRun(progress.history, run, mode, entryId), [progress.history, run, mode, entryId]);
+  const own = useMemo(() => played.states.slice(1).map((st, i) => ({ month: i + 1, you: ownership(st.captable, 'founders') })), [played]);
+  const share = shareText(s, r, { url: window.location.origin, par: par ?? undefined });
   const o = OUTCOME[r.outcome];
+  const link = challengeLink(run, s, r, account?.username);
+  const beatTarget = run.target ? r.founderPayout > run.target.payout : null;
+  const lessons = whatHappened(s, r, played);
 
-  const submit = async () => {
-    if (!account && !/^[A-Za-z0-9_]{3,16}$/.test(nick)) {
-      setStatus('Nicknames are 3 to 16 letters, numbers or underscores.');
-      return;
-    }
-    if (account) {
-      /* the server uses your account name */
-    } else saveNickname(nick);
-    setStatus('Submitting. The server replays your whole game to check the score.');
+  const copy = async (what: 'text' | 'link') => {
     try {
-      const res = await submitRun({ seed: run.seed, mode, decisions: run.decisions, nickname: account?.username ?? nick, deviceId: deviceId() });
-      if (!res.ok) {
-        setStatus(res.error ?? 'Submit failed.');
-        return;
-      }
-      const info = { rank: res.rank, total: res.total, percentile: res.percentile };
-      setSubmitted(info);
-      if (date) saveSubmitted(date, info, mode);
-      setStatus(res.alreadySubmitted ? `${account ? 'Your account' : 'This device'} already has a run on today's ${MODES[mode].name} board. That first run counts.` : '');
+      await navigator.clipboard.writeText(what === 'text' ? share : link);
+      setCopied(what);
+      window.setTimeout(() => setCopied(null), 2000);
     } catch {
-      setStatus('Could not reach the leaderboard. Your result is saved on this device.');
-    }
-  };
-
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(share);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2000);
-    } catch {
-      setCopied(false);
+      setCopied(null);
     }
   };
 
   return (
     <div className="grid gap-5" data-testid="end-screen">
-      <Frame hot={r.outcome === 'dead' ? 'fire' : 'accent'}>
-        <div className="grid items-center gap-6 md:grid-cols-[auto_1fr_auto]">
-          <div className="justify-self-center bg-panel2 p-4"><SpriteIcon sprite={o.sprite} scale={8} label={o.title} /></div>
+      <Frame hot={r.outcome === 'dead' || r.outcome === 'fired' ? 'fire' : 'accent'} className="memo">
+        <div className="pix flex flex-wrap justify-between gap-2 border-b-2 border-line pb-2 text-[10px] uppercase text-dim">
+          <span>Investor memo · confidential</span>
+          <span>{s.company.name} · {MODES[mode].name} · {SECTORS[s.config.sector ?? 'saas'].name} · {TRAITS[s.trait].name}</span>
+        </div>
+        <div className="mt-4 grid items-center gap-6 md:grid-cols-[auto_1fr_auto]">
+          <div className="reveal justify-self-center bg-panel2 p-4"><SpriteIcon sprite={o.sprite} scale={8} label={o.title} /></div>
           <div>
-            <Eyebrow>{s.company.name} · {MODES[mode].name} · {ranked ? `Daily run ${date}` : 'Practice'}</Eyebrow>
-            <h1 className={`display mt-1 text-5xl ${o.tone}`} data-testid="outcome">{o.title}</h1>
+            <Eyebrow>{run.mode === 'daily' ? 'Daily run' : run.mode === 'weekly' ? 'Weekly crisis' : run.mode === 'challenge' ? 'Challenge' : 'Practice'} · ended month {Math.min(36, r.deathMonth ?? r.monthsSurvived + (r.outcome === 'survivor' || r.outcome === 'zombie' || r.outcome === 'ipo' ? 0 : 1))}</Eyebrow>
+            <h1 className={`display mt-1 text-5xl sm:text-6xl ${o.tone}`} data-testid="outcome">{o.title}</h1>
             <p className="mt-2 text-dim">
               {o.line}{' '}
               {r.outcome === 'dead' && `You ran out of cash in month ${r.deathMonth}. Peak MRR was ${usd(r.peakMrr)}.`}
-              {r.outcome === 'acquired' && `The deal closed in month ${r.monthsSurvived + 1} at ${usd(r.exitValue)}.`}
-              {r.outcome === 'fired' && `You missed two board targets. The company was sold off at 3x ARR, ${usd(r.exitValue)}, and you keep your shares.`}
+              {r.outcome === 'acquired' && `The deal closed at ${usd(r.exitValue)}.`}
+              {r.outcome === 'fired' && `You missed two board targets. The company was sold at 3x ARR, ${usd(r.exitValue)}, and you keep your shares.`}
               {r.outcome === 'zombie' && 'ARR grew less than 2x, so the company is valued at 3x ARR.'}
               {r.outcome === 'survivor' && 'Valued as if you raised a Series A on your last 3 months.'}
+              {r.outcome === 'ipo' && `ARR passed ${usd(3_000_000)}, so public markets valued you 50% above a Series A: ${usd(r.exitValue)}.`}
             </p>
+            {run.target && (
+              <p className={`display mt-3 text-xl ${beatTarget ? 'text-accent' : 'text-fire'}`}>
+                {beatTarget ? `You beat ${run.target.name}'s ${usd(run.target.payout)}.` : `${run.target.name}'s ${usd(run.target.payout)} still stands.`}
+              </p>
+            )}
           </div>
-          <div className="grid grid-cols-3 gap-5 md:grid-cols-1">
-            <Num label="Your payout" value={usd(r.founderPayout)} big className={r.founderPayout > 0 ? 'text-accent' : 'text-danger'} tip="What you personally walk away with after debt and every investor's preference." />
-            <Num label="Exit value" value={usd(r.exitValue)} />
-            <Num label="Final MRR" value={usd(r.finalMrr)} />
+          <div className="grid grid-cols-2 gap-5 md:grid-cols-1">
+            <Num label="Your payout" value={usd(payoutShown)} big className={r.founderPayout > 0 ? 'text-accent' : 'text-danger'} tip="What you personally walk away with after debt and every investor's preference." />
+            <Num label="Expert par" value={par === null ? '…' : usd(par)} tip="What the expert bot, which looks 6 months ahead before every move, took home on this exact company with the same luck." />
           </div>
         </div>
+        {par !== null && (
+          <p className="mt-4 border-t-2 border-line pt-3 text-sm" data-testid="par-line">
+            {r.founderPayout > par ? <span className="text-accent">You beat the expert by {usd(r.founderPayout - par)}.</span> : r.founderPayout === par ? 'You matched the expert exactly.' : <span className="text-dim">The expert made {usd(par - r.founderPayout)} more. <button className="text-cyan underline" onClick={onExpert}>Watch how it played today's company</button>.</span>}
+          </p>
+        )}
       </Frame>
 
       {unlocked && (
@@ -125,10 +147,18 @@ export function EndScreen({ run, played, onLeaderboard, onPractice, onHome }: {
         </Frame>
       )}
 
-      {s.rival && <RivalResult played={played} />}
+      <div className="grid gap-5 lg:grid-cols-[1.4fr_1fr]">
+        <Frame title={ghost ? `Cash and MRR · dashed line: your best ${ghost.entry.seed === run.seed ? 'run on this company' : `${MODES[mode].name} run`} (${usd(ghost.entry.payout)})` : 'Cash and MRR, month by month'}>
+          <CashChart history={s.history} height={240} ghost={ghost?.history} ghostLabel="Your best" />
+        </Frame>
+        <Frame title="Your stake over time">
+          <OwnershipChart points={own} />
+          <p className="mt-2 text-xs text-dim">Every round and warrant shrinks your slice. The option pool top-up comes out of yours, not the investors'.</p>
+        </Frame>
+      </div>
 
       <div className="grid gap-5 lg:grid-cols-2">
-        <Frame title="The costliest decision" hot={costly && costly !== 'loading' ? 'fire' : undefined}>
+        <Frame title="The autopsy · what decided it" hot={costly && costly !== 'loading' ? 'fire' : undefined}>
           {costly === 'loading' && <p className="text-sm text-dim">Replaying your game with every other pair of moves you were offered…</p>}
           {costly === null && <p>No single different pair of moves would have done better. Clean game.</p>}
           {costly && costly !== 'loading' && (
@@ -139,11 +169,18 @@ export function EndScreen({ run, played, onLeaderboard, onPractice, onHome }: {
               )}
             </div>
           )}
+          {lessons.length > 0 && (
+            <ul className="mt-4 grid gap-1 border-t-2 border-line pt-3 text-sm">
+              {lessons.map((l) => <li key={l} className="flex gap-2"><span className="text-fire" aria-hidden="true">›</span>{l}</li>)}
+            </ul>
+          )}
         </Frame>
         <Frame title="Exit waterfall · who gets paid first">
           {r.exitValue > 0 ? <WaterfallBar w={r.waterfall} /> : <p className="text-sm text-dim">No exit, so nobody gets anything.</p>}
         </Frame>
       </div>
+
+      {s.rival && <RivalResult played={played} />}
 
       <Frame title={`Badges · ${badges.length} of ${BADGES.length}`}>
         <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
@@ -159,40 +196,178 @@ export function EndScreen({ run, played, onLeaderboard, onPractice, onHome }: {
         </ul>
       </Frame>
 
-      <Frame title="Cash and MRR, month by month"><CashChart history={s.history} height={240} /></Frame>
-
       <div className="grid gap-5 lg:grid-cols-2">
         <Frame title="Share it">
-          <pre className="num whitespace-pre-wrap bg-ink p-3 text-sm" data-testid="share-text">{share}</pre>
-          <Button onClick={copy} className="mt-4" kind="ghost">{copied ? 'Copied' : 'Copy result'}</Button>
+          <ResultCard s={s} r={r} par={par} />
+          <div className="mt-4 flex flex-wrap gap-3">
+            <Button kind="ghost" onClick={() => void copy('link')} testId="copy-challenge">{copied === 'link' ? 'Link copied' : 'Copy challenge link'}</Button>
+            <Button kind="ghost" onClick={() => void copy('text')}>{copied === 'text' ? 'Copied' : 'Copy text result'}</Button>
+          </div>
+          <p className="mt-2 text-xs text-dim">The challenge link opens this exact company, with the same luck, and your score to beat.</p>
+          <pre className="num mt-3 whitespace-pre-wrap bg-ink p-3 text-xs" data-testid="share-text">{share}</pre>
         </Frame>
-        <Frame title="Leaderboard">
-          {!ranked && <p className="text-sm text-dim">Practice runs are never ranked. Today's company goes on the board the first time you finish it.</p>}
-          {ranked && submitted && (
-            <p className="display text-2xl">Rank <span className="text-accent">{submitted.rank}</span> of {submitted.total}. Top {Math.max(1, Math.round(100 - submitted.percentile))}%.</p>
-          )}
-          {ranked && !submitted && (
-            <form className="flex flex-wrap gap-3" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
-              {account ? (
-                <span className="self-center text-sm">Submitting as <b>{account.username}</b></span>
-              ) : (
-                <>
-                  <label className="sr-only" htmlFor="nick">Nickname</label>
-                  <input id="nick" value={nick} onChange={(e) => setNick(e.target.value)} placeholder="nickname" maxLength={16}
-                    className="num w-48 border-2 border-line bg-ink px-3 py-2 text-base" />
-                </>
-              )}
-              <Button type="submit" testId="submit-score">Submit score</Button>
-            </form>
-          )}
-          {status && <p className="mt-3 text-sm text-dim">{status}</p>}
-          <div className="mt-5 flex flex-wrap gap-3">
-            <Button kind="ghost" onClick={onLeaderboard}>Leaderboard</Button>
-            <Button kind="ghost" onClick={onPractice}>Practice run</Button>
+        <Frame title="What next">
+          <p className="text-sm text-dim">This run is saved in your history for 30 days{account ? ' and synced to your account' : ' in this browser'}.</p>
+          <div className="mt-4 flex flex-wrap gap-3">
+            <Button onClick={onPractice}>Play again ▸</Button>
+            <Button kind="ghost" onClick={onHistory}>Your history</Button>
+            <Button kind="ghost" onClick={onExpert}>Watch the expert</Button>
             <Button kind="ghost" onClick={onHome}>Home</Button>
           </div>
         </Frame>
       </div>
+    </div>
+  );
+}
+
+function progressId(): string | undefined {
+  try {
+    const raw = localStorage.getItem('burnrate:progress');
+    const p = raw ? (JSON.parse(raw) as { history?: Array<{ id: string }> }) : null;
+    return p?.history?.[0]?.id;
+  } catch {
+    return undefined;
+  }
+}
+
+function challengeLink(run: SavedRun, s: GameState, r: Result, name?: string): string {
+  const q = new URLSearchParams({ s: run.seed, k: btoa(JSON.stringify({ ...s.config, rival: s.config.rival })), p: String(Math.round(r.founderPayout)), n: name ?? 'A friend', o: r.outcome });
+  return `${window.location.origin}/#/c?${q.toString()}`;
+}
+
+/** Plain-English notes on what shaped the run, from the record of the game. */
+function whatHappened(s: GameState, r: Result, played: PlayedGame): string[] {
+  const out: string[] = [];
+  let worst: { month: number; drop: number } | null = null;
+  for (const h of s.history) {
+    const drop = h.cashStart - h.cashEnd - h.raised;
+    if (!worst || drop > worst.drop) worst = { month: h.month, drop };
+  }
+  if (worst && worst.drop > 0) out.push(`Your worst month was month ${worst.month}: ${usd(worst.drop)} went out the door.`);
+  if (s.flags.cofounderLeft) out.push(`Your co-founder walked out in month ${s.flags.cofounderLeft} after too long without pay.`);
+  if (s.stagnationStrikes > 0) out.push(`The company stalled ${s.stagnationStrikes} time${s.stagnationStrikes > 1 ? 's' : ''}: MRR grew under 15% in 6 months, and people left.`);
+  if (s.board && s.board.strikes > 0 && r.outcome !== 'fired') out.push(`You missed ${s.board.strikes} board target${s.board.strikes > 1 ? 's' : ''}.`);
+  if (s.pivoted) out.push(`You pivoted in month ${s.flags.pivot}.`);
+  const peakQ = Math.max(...s.history.map((h) => h.quality));
+  if (s.history.length > 6 && s.quality < peakQ - 15) out.push(`Product quality fell from ${Math.round(peakQ)} to ${Math.round(s.quality)}, so churn rose.`);
+  const raised = played.final.stagesRaised.length;
+  if (raised === 0 && r.outcome !== 'dead') out.push('You never raised, so you kept the whole company, but grew slower.');
+  return out.slice(0, 5);
+}
+
+/** A 1200 x 630 picture of your result, for LinkedIn or Instagram. */
+function ResultCard({ s, r, par }: { s: GameState; r: Result; par: number | null }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const [url, setUrl] = useState('');
+  useEffect(() => {
+    let live = true;
+    const draw = async () => {
+      try {
+        await document.fonts?.ready;
+      } catch {
+        /* draw with fallback fonts */
+      }
+      const c = ref.current;
+      if (!c || !live) return;
+      const ctx = c.getContext('2d');
+      if (!ctx) return;
+      const W = 1200;
+      const H = 630;
+      ctx.fillStyle = '#0b0d1a';
+      ctx.fillRect(0, 0, W, H);
+      // Stars and a skyline
+      for (let i = 0; i < 90; i++) {
+        ctx.fillStyle = i % 7 === 0 ? '#ffd23f' : '#3a3f6b';
+        ctx.fillRect((i * 137) % W, (i * 53) % 300, 3, 3);
+      }
+      for (let x = 0; x < W; x += 40) {
+        const h = 60 + ((x * 7919) % 140);
+        ctx.fillStyle = '#12152b';
+        ctx.fillRect(x, H - h, 36, h);
+        for (let y = H - h + 10; y < H - 10; y += 16) {
+          if (((x + y) / 8) % 3 < 1) {
+            ctx.fillStyle = '#ffd23f33';
+            ctx.fillRect(x + 8, y, 6, 6);
+          }
+        }
+      }
+      ctx.fillStyle = '#0b0d1acc';
+      ctx.fillRect(0, 0, W, H);
+      ctx.textBaseline = 'top';
+      ctx.fillStyle = '#eeeaff';
+      ctx.font = '700 44px "Pixelify Sans", monospace';
+      ctx.fillText('BURN', 60, 50);
+      ctx.fillStyle = '#ff7a29';
+      ctx.fillText('RATE', 60 + ctx.measureText('BURN').width, 50);
+      ctx.fillStyle = '#9aa0c8';
+      ctx.font = '20px Silkscreen, monospace';
+      ctx.fillText(`${s.company.name.toUpperCase()} · ${MODES[s.config.mode].name.toUpperCase()} · ${SECTORS[s.config.sector ?? 'saas'].name.toUpperCase()}`, 60, 112);
+      const o = OUTCOME[r.outcome];
+      ctx.fillStyle = r.outcome === 'dead' || r.outcome === 'fired' ? '#ff4d5e' : r.outcome === 'zombie' ? '#ffd23f' : '#5cf28a';
+      ctx.font = '700 96px "Pixelify Sans", monospace';
+      ctx.fillText(o.title.toUpperCase(), 60, 160);
+      ctx.fillStyle = '#eeeaff';
+      ctx.font = '700 64px "JetBrains Mono", monospace';
+      ctx.fillText(r.outcome === 'dead' ? `MONTH ${r.deathMonth}` : usd(r.founderPayout), 60, 280);
+      ctx.fillStyle = '#9aa0c8';
+      ctx.font = '22px Silkscreen, monospace';
+      ctx.fillText(r.outcome === 'dead' ? 'RAN OUT OF CASH' : 'FOUNDER PAYOUT', 60, 352);
+      if (par !== null) ctx.fillText(`EXPERT BOT: ${usd(par)}`, 60, 390);
+      // 36-month grid
+      const cell = 34;
+      const gx = 700;
+      const gy = 170;
+      for (let i = 0; i < 36; i++) {
+        const h = s.history[i];
+        const col = i % 12;
+        const row = Math.floor(i / 12);
+        let fill = '#1a1e3a';
+        if (h) fill = h.runway >= 12 ? '#5cf28a' : h.runway >= 6 ? '#ffd23f' : '#ff4d5e';
+        if (r.outcome === 'dead' && i === s.history.length - 1) fill = '#000000';
+        ctx.fillStyle = fill;
+        ctx.fillRect(gx + col * (cell + 4) - 240, gy + row * (cell + 4) + 260, cell, cell);
+      }
+      ctx.fillStyle = '#9aa0c8';
+      ctx.font = '18px Silkscreen, monospace';
+      ctx.fillText('36 MONTHS OF RUNWAY', 460, 400);
+      ctx.fillStyle = '#7df9ff';
+      ctx.font = '24px Silkscreen, monospace';
+      ctx.fillText(`CAN YOU BEAT IT? ${window.location.host.toUpperCase()}`, 60, 560);
+      setUrl(c.toDataURL('image/png'));
+    };
+    void draw();
+    return () => {
+      live = false;
+    };
+  }, [s, r, par]);
+
+  const shareImage = async () => {
+    const c = ref.current;
+    if (!c) return;
+    const blob = await new Promise<Blob | null>((res) => c.toBlob(res, 'image/png'));
+    if (!blob) return;
+    const file = new File([blob], 'burn-rate-result.png', { type: 'image/png' });
+    const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
+    if (nav.canShare?.({ files: [file] })) {
+      try {
+        await nav.share({ files: [file], title: 'Burn Rate', text: 'Can you beat my run?' });
+        return;
+      } catch {
+        /* fall back to download */
+      }
+    }
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'burn-rate-result.png';
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
+
+  return (
+    <div>
+      <canvas ref={ref} width={1200} height={630} className="hidden" aria-hidden="true" />
+      {url ? <img src={url} alt={`Result card: ${OUTCOME[r.outcome].title}, ${usd(r.founderPayout)}`} className="w-full border-2 border-line" /> : <div className="aspect-[1200/630] w-full bg-panel2" />}
+      <Button onClick={() => void shareImage()} className="mt-3" testId="share-card">Download or share the card</Button>
     </div>
   );
 }

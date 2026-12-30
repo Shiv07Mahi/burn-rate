@@ -63,9 +63,16 @@ function play(c: AudioContext, out: AudioNode, h: Hit, t: number) {
   }
   const o = c.createOscillator();
   const future = theme === 'future';
-  if (h.voice === 'bass') o.type = future ? 'sine' : 'triangle';
-  else if (h.voice === 'arp') o.type = future ? 'sawtooth' : 'square';
-  else o.type = future ? 'sawtooth' : 'square';
+  // Each theme plays the same notes on its own instruments.
+  const VOICES: Record<Theme, { lead: OscillatorType; arp: OscillatorType; bass: OscillatorType }> = {
+    pixel: { lead: 'square', arp: 'square', bass: 'triangle' },
+    future: { lead: 'sawtooth', arp: 'sawtooth', bass: 'sine' },
+    terminal: { lead: 'square', arp: 'triangle', bass: 'square' },
+    ledger: { lead: 'triangle', arp: 'sine', bass: 'sine' },
+    blueprint: { lead: 'triangle', arp: 'square', bass: 'triangle' },
+  };
+  const v = VOICES[theme] ?? VOICES.pixel;
+  o.type = h.voice === 'bass' ? v.bass : h.voice === 'arp' ? v.arp : v.lead;
   o.frequency.setValueAtTime(hz(h.midi), t);
   let node: AudioNode = o;
   if (future && h.voice !== 'bass') {

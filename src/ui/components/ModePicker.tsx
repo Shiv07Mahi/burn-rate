@@ -1,16 +1,19 @@
 import { useState } from 'react';
-import { ERAS, ERA_IDS, MODES, MODE_IDS, dailyEra, type Era, type GameConfig, type Mode } from '../../engine';
+import { ERAS, ERA_IDS, MODES, MODE_IDS, SECTORS, SECTOR_IDS, dailyEra, dailySector, isoWeek, weeklyChallenge, type Era, type GameConfig, type Mode, type Sector } from '../../engine';
 import { HARD_UNLOCK_PAYOUT, useProgress } from '../progress';
 import { dailyDone, todayUtc } from '../storage';
 import { usd } from '../format';
 import { Button } from './ui';
 
-export type StartKind = 'daily' | 'practice';
+export type StartKind = 'daily' | 'practice' | 'weekly';
 
 export function ModePicker({ onStart }: { onStart: (kind: StartKind, config: GameConfig) => void }) {
   const progress = useProgress();
   const today = todayUtc();
   const era = dailyEra(today);
+  const sector = dailySector(today);
+  const challenge = weeklyChallenge(isoWeek(today));
+  const [pSector, setPSector] = useState<Sector>('saas');
   const [mode, setMode] = useState<Mode>('medium');
   const [practice, setPractice] = useState(false);
   const [pEra, setPEra] = useState<Era>('normal');
@@ -34,16 +37,21 @@ export function ModePicker({ onStart }: { onStart: (kind: StartKind, config: Gam
         {mode === 'hard' && !progress.hardUnlocked && ' '}
       </p>
       <p className="pix mt-1 text-[10px] uppercase text-dim">
-        Today's market: <span className={era === 'normal' ? 'text-fg' : era === 'boom' ? 'text-accent' : 'text-fire'}>{ERAS[era].name}</span>
-        {mode === 'hard' && !progress.hardUnlocked ? '' : ''}
+        Today: <span className="text-fg">{SECTORS[sector].name}</span> · <span className={era === 'normal' ? 'text-fg' : era === 'boom' ? 'text-accent' : 'text-fire'}>{ERAS[era].name}</span>
       </p>
 
       <div className="mt-4 flex flex-wrap gap-3">
-        <Button onClick={() => onStart('daily', { mode, era, rival: false })} disabled={locked(mode)} testId="play-daily">
+        <Button onClick={() => onStart('daily', { mode, era, rival: false, sector })} disabled={locked(mode)} testId="play-daily">
           {done ? `Replay today's ${MODES[mode].name}` : `Play today's ${MODES[mode].name}`}
         </Button>
         <Button kind="ghost" onClick={() => setPractice((x) => !x)} testId="practice-options" aria-expanded={practice}>Practice ▾</Button>
       </div>
+      <button onClick={() => onStart('weekly', { mode: 'medium', era: 'normal', rival: false })} data-testid="play-weekly"
+        className="frame frame-fire mt-4 block w-full p-3 text-left hover:bg-panel2">
+        <span className="pix text-[10px] uppercase text-fire">This week's crisis ▸</span>
+        <span className="display block text-lg leading-tight">{challenge.name}</span>
+        <span className="block text-xs text-dim">{challenge.brief}</span>
+      </button>
       {done && <p className="pix mt-2 text-[10px] uppercase text-dim">You finished today's {MODES[mode].name}. Replays are practice.</p>}
 
       {practice && (
@@ -55,11 +63,18 @@ export function ModePicker({ onStart }: { onStart: (kind: StartKind, config: Gam
             </select>
             <span className="text-xs text-dim">{ERAS[pEra].blurb}</span>
           </label>
+          <label className="grid gap-1">
+            <span className="pix text-[10px] uppercase text-dim">Sector</span>
+            <select value={pSector} onChange={(e) => setPSector(e.target.value as Sector)} className="bg-panel2 p-2" data-testid="sector-select">
+              {SECTOR_IDS.map((x) => <option key={x} value={x}>{SECTORS[x].name}</option>)}
+            </select>
+            <span className="text-xs text-dim">{SECTORS[pSector].blurb}</span>
+          </label>
           <label className="flex items-center gap-2">
             <input type="checkbox" checked={rival} onChange={(e) => setRival(e.target.checked)} data-testid="rival-toggle" />
             <span>Race a computer rival for the same customers</span>
           </label>
-          <Button onClick={() => onStart('practice', { mode, era: pEra, rival })} disabled={locked(mode)} testId="play-practice">Start practice run</Button>
+          <Button onClick={() => onStart('practice', { mode, era: pEra, rival, sector: pSector })} disabled={locked(mode)} testId="play-practice">Start practice run</Button>
         </div>
       )}
     </div>

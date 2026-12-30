@@ -3,7 +3,7 @@ import { initialCapTable } from './captable';
 import { monthMath } from './economics';
 import { pickInt, pickOne, rng } from './rng';
 import type { GameState } from './state';
-import { DEFAULT_CONFIG, ERAS, MODES, type GameConfig } from './config';
+import { DEFAULT_CONFIG, ERAS, MODES, SECTORS, TRAIT_IDS, type GameConfig } from './config';
 
 const ADJ = ['Quiet', 'Bright', 'Lumen', 'Orbit', 'Cedar', 'Signal', 'Harbor', 'Vector', 'Atlas', 'Pilot', 'Mosaic', 'Copper', 'Nimbus', 'Ledger', 'Kite', 'Folio'];
 const NOUN = ['Desk', 'Stack', 'Loop', 'Works', 'Base', 'Flow', 'Layer', 'Hub', 'Grid', 'Lane', 'Forge', 'Board', 'Path', 'Shelf'];
@@ -24,13 +24,24 @@ const PRODUCT = [
 
 export const DEFAULT_SEED = 'default';
 
-/** Daily seed for a UTC date written as YYYY-MM-DD. */
-export function dailySeed(isoDate: string): string {
-  return `burnrate-${isoDate}`;
+/** Daily seed for a UTC date written as YYYY-MM-DD. The server adds a
+ * secret key on the day, so nobody can solve tomorrow's company today. */
+export function dailySeed(isoDate: string, key = ''): string {
+  return key ? `burnrate-${isoDate}-${key}` : `burnrate-${isoDate}`;
 }
 
 export const seedDate = (seed: string): string | null => {
-  const m = /^burnrate-(\d{4}-\d{2}-\d{2})$/.exec(seed);
+  const m = /^burnrate-(\d{4}-\d{2}-\d{2})(?:-[a-z0-9]{6,16})?$/.exec(seed);
+  return m ? m[1] : null;
+};
+
+/** Weekly challenge seed, like weekly-2027-W03 or weekly-2027-W03-abc123. */
+export function weeklySeed(week: string, key = ''): string {
+  return key ? `weekly-${week}-${key}` : `weekly-${week}`;
+}
+
+export const seedWeek = (seed: string): string | null => {
+  const m = /^weekly-(\d{4}-W\d{2})(?:-[a-z0-9]{6,16})?$/.exec(seed);
   return m ? m[1] : null;
 };
 
@@ -78,6 +89,13 @@ export function baseState(seed: string, config: GameConfig = DEFAULT_CONFIG): Ga
     competitionMult: 1,
     complianceDelayed: false,
     eventFires: {},
+    trait: 'none',
+    flags: {},
+    unpaidMonths: 0,
+    savings: PARAMS.founders.savings,
+    pivoted: false,
+    vcMemory: {},
+    stagnationStrikes: 0,
     history: [],
     peakMrr: 0,
     log: [],
@@ -92,13 +110,67 @@ export function newGame(seed: string, config: GameConfig = DEFAULT_CONFIG): Game
   if (seed === DEFAULT_SEED) return s;
   const c = PARAMS.company;
   const r = rng(seed, 'company', 0);
-  s.company = { name: `${pickOne(r, ADJ)}${pickOne(r, NOUN)}`, product: pickOne(r, PRODUCT) };
-  s.arpu = pickInt(r, c.priceMin / 10, c.priceMax / 10) * 10;
+  const sec = SECTORS[config.sector ?? 'saas'];
+  const name = `${pickOne(r, ADJ)}${pickOne(r, NOUN)}`;
+  const product = pickOne(r, PRODUCT);
+  s.company = { name, product: sec.products.length ? pickOne(r, sec.products) : product };
+  s.arpu = Math.max(5, Math.round((pickInt(r, c.priceMin / 10, c.priceMax / 10) * 10 * sec.arpuMult) / 5) * 5);
   s.arpuRef = s.arpu;
-  s.baseChurn = pickInt(r, c.churnMin * 400, c.churnMax * 400) / 400;
-  s.customers = pickInt(r, c.customersMin, c.customersMax);
+  s.baseChurn = (pickInt(r, c.churnMin * 400, c.churnMax * 400) / 400) * sec.churnMult;
+  s.customers = Math.round(pickInt(r, c.customersMin, c.customersMax) * sec.customersMult);
+  s.grossMargin = sec.grossMargin;
+  s.cacBase = s.cacBase * sec.cacMult;
+  s.organicBonus += sec.organicAdd;
   const runwayTarget = c.runwayMin + r() * (c.runwayMax - c.runwayMin);
+
+  // A quirk for this company.
+  const tr = rng(seed, 'trait', 0);
+  s.trait = config.challenge ? 'none' : TRAIT_IDS[Math.floor(tr() * TRAIT_IDS.length)];
+  if (s.trait === 'whale') s.enterpriseMrr = Math.round((s.customers * s.arpu * 0.4) / 0.6);
+  if (s.trait === 'great_product') { s.quality = 80; s.adSpend = 0; s.organicBonus = Math.max(0, s.organicBonus - 1); }
+  if (s.trait === 'viral') { s.organicBonus += 2; s.baseChurn *= 1.3; }
+  if (s.trait === 'expensive_team') { s.quality += 12; s.hires = s.hires.map((h) => ({ ...h, salary: Math.round(h.salary * 1.3) })); }
+  if (s.trait === 'lean') { s.adSpend = Math.round(s.adSpend / 2); }
+
   const burn = monthMath(s, 0).runwayBurn;
   s.cash = MODES[config.mode].cash ?? Math.round((burn * runwayTarget) / 10_000) * 10_000;
+  if (s.trait === 'lean') s.cash = Math.round((s.cash * 0.8) / 10_000) * 10_000;
+  if (config.challenge) applyChallenge(s, config.challenge);
   return s;
+}
+
+/** Starting positions for the weekly crisis challenges. */
+function applyChallenge(s: GameState, id: string) {
+  const burnOf = () => monthMath(s, 0).runwayBurn;
+  if (id === 'series_a_fell') {
+    s.customers *= 3;
+    s.hires.push({ role: 'engineer', hiredMonth: -6, salary: PARAMS.costs.engineer, name: 'Priya', trait: 'steady' });
+    s.hires.push({ role: 'rep', hiredMonth: -6, salary: PARAMS.costs.salesRep, name: 'Marcus', trait: 'steady' });
+    s.adSpend = 15_000;
+    s.failedRaises = 1;
+    s.cooldownUntil = 4;
+    s.morale = 45;
+    s.cash = Math.round(burnOf() * 4);
+  } else if (id === 'whale_leaves') {
+    s.enterpriseMrr = s.customers * s.arpu;
+    s.scheduled.push({ month: 3, kind: 'whaleLeaves', value: 0, source: 'The whale' });
+    s.cash = Math.round(burnOf() * 9);
+  } else if (id === 'crash_landing') {
+    s.customers *= 2;
+    s.hires.push({ role: 'engineer', hiredMonth: -6, salary: PARAMS.costs.engineer, name: 'Lena', trait: 'steady' });
+    s.cash = Math.round(burnOf() * 10);
+  } else if (id === 'solo_founder') {
+    s.founders = 1;
+    s.hires = [];
+    s.quality = 28;
+    s.morale = 50;
+    s.cash = Math.round(burnOf() * 14);
+  } else if (id === 'blitzscale') {
+    s.customers *= 4;
+    s.adSpend = 30_000;
+    s.cacBase *= 1.3;
+    s.hires.push({ role: 'marketer', hiredMonth: -6, salary: PARAMS.costs.marketer, name: 'Jo', trait: 'steady' });
+    s.cash = Math.round(burnOf() * 6);
+  }
+  s.cash = Math.round(s.cash / 1_000) * 1_000;
 }

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { PARAMS, issueRound, sheetsFor, type GameState, type TermSheet, type Turn } from '../../engine';
+import { PARAMS, PERSONA_LABEL, issueRound, sheetsFor, type GameState, type TermSheet, type Turn } from '../../engine';
 import { CapTable } from '../components/CapTable';
 import { Button, Eyebrow, Frame } from '../components/ui';
 import { pct, usd } from '../format';
@@ -47,6 +47,16 @@ function ValuationDuel({ s, turn, onAsk }: { s: GameState; turn: Turn; onAsk: (a
       <p className="mt-3 max-w-3xl text-sm text-dim">
         VCs price startups as a multiple of yearly revenue (ARR). Yours is <b className="num text-fg">{usd(arr)}</b>. Similar deals go for about <b className="num text-fg">{market.toFixed(1)}x</b>. Each VC has a top price you can't see. Ask above it and they walk. You get one shot.
       </p>
+      <ul className="mt-4 grid gap-2 sm:grid-cols-3">
+        {round.vcs.map((v) => (
+          <li key={v.investor} className="frame p-2 text-sm">
+            <div className="display">{v.investor}</div>
+            {v.persona && <div className="pix text-[10px] uppercase text-cyan">{PERSONA_LABEL[v.persona].name}</div>}
+            {v.persona && <div className="text-xs text-dim">{PERSONA_LABEL[v.persona].text}</div>}
+            {(s.vcMemory[v.investor] ?? 0) !== 0 && <div className={`text-xs ${(s.vcMemory[v.investor] ?? 0) > 0 ? 'text-accent' : 'text-fire'}`}>{(s.vcMemory[v.investor] ?? 0) > 0 ? 'Remembers you fondly' : 'Remembers last time'}</div>}
+          </li>
+        ))}
+      </ul>
       <div className="mt-6">
         <label htmlFor="ask" className="pix text-[11px] uppercase text-dim">Your ask: revenue multiple</label>
         <div className="mt-2 flex items-center gap-4">

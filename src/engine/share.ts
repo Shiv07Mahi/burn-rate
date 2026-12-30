@@ -12,7 +12,7 @@ export function runwaySquare(runway: number, dead: boolean): string {
 
 const money = (x: number) => (x >= 1_000_000 ? `$${(x / 1_000_000).toFixed(1)}M` : `$${Math.round(x / 1000)}k`);
 
-export function shareText(s: GameState, r: Result, opts: { url: string; percentile?: number } = { url: '' }): string {
+export function shareText(s: GameState, r: Result, opts: { url: string; percentile?: number; par?: number } = { url: '' }): string {
   const date = seedDate(s.seed);
   const title = date ? `Burn Rate · ${formatDate(date)}` : 'Burn Rate · practice';
   const squares: string[] = [];
@@ -29,9 +29,13 @@ export function shareText(s: GameState, r: Result, opts: { url: string; percenti
       ? `Died in month ${r.deathMonth}${raised}`
       : r.outcome === 'acquired'
         ? `Acquired in month ${r.monthsSurvived + 1}${raised}`
-        : `Survived 36/36${raised}${r.outcome === 'zombie' ? ' · Zombie' : ''}`;
+        : r.outcome === 'fired'
+          ? `Fired by the board in month ${r.monthsSurvived + 1}${raised}`
+          : r.outcome === 'ipo'
+            ? `IPO at month 36${raised}`
+            : `Survived 36/36${raised}${r.outcome === 'zombie' ? ' · Zombie' : ''}`;
   const line3 = r.outcome === 'dead' ? `Peak MRR ${money(r.peakMrr)}` : `Founder payout ${money(r.founderPayout)}`;
-  const top = opts.percentile !== undefined ? ` · Top ${Math.max(1, Math.round(100 - opts.percentile))}%` : '';
+  const top = opts.par !== undefined ? ` · Expert made ${money(opts.par)}` : opts.percentile !== undefined ? ` · Top ${Math.max(1, Math.round(100 - opts.percentile))}%` : '';
   return [title, line2, line3 + top, ...rows, opts.url].filter(Boolean).join('\n');
 }
 

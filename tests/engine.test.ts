@@ -19,7 +19,8 @@ describe('economy', () => {
     for (let i = 1; i <= 28; i++) {
       const s = newGame(dailySeed(`2027-02-${String(i).padStart(2, '0')}`));
       const r = runwayMonths(s.cash, monthMath(s, 0).runwayBurn);
-      expect(r).toBeGreaterThan(15.5);
+      // A lean start has 20% less cash.
+      expect(r).toBeGreaterThan(s.trait === 'lean' ? 12.4 : 15.5);
       expect(r).toBeLessThan(20.5);
       expect(s.arpu).toBeGreaterThanOrEqual(150);
       expect(s.arpu).toBeLessThanOrEqual(250);

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
-  DEFAULT_CONFIG, ERAS, EVENT_BY_ID, MODES, MOVES, PARAMS, beginTurn, founderPayout, rivalName, voteChance, waterfall, burnMultiple, cacEffective, grossMarginNow, growthRatio, headcount, marketBar, mrrOf, ownership,
+  CHALLENGES, DEFAULT_CONFIG, ERAS, EVENT_BY_ID, MODES, MOVES, PARAMS, SECTORS, TRAITS, TRAIT_LABEL, beginTurn, founderPayout, rivalName, voteChance, waterfall, burnMultiple, cacEffective, grossMarginNow, growthRatio, headcount, marketBar, mrrOf, ownership,
   playGame, previewMove, project, qualityMult, ramped, resolve, type Choice, type Decision, type GameState, type MoveId, type MovePreview, type Turn,
 } from '../../engine';
 import { CashChart } from '../components/Charts';
@@ -29,17 +29,23 @@ const wasBriefed = () => {
   }
 };
 
-export function PlayScreen({ run, onDecide, onQuit, onLeaderboard, onPractice }: {
-  run: SavedRun; onDecide: (d: Decision) => void; onQuit: () => void; onLeaderboard: () => void; onPractice: () => void;
+export function PlayScreen({ run, onDecide, onQuit, onHistory, onPractice, onExpert }: {
+  run: SavedRun; onDecide: (d: Decision) => void; onQuit: () => void; onHistory: () => void; onPractice: () => void; onExpert: () => void;
 }) {
   const played = useMemo(() => playGame(run.seed, run.decisions, run.config ?? DEFAULT_CONFIG), [run]);
   const s = played.final;
   const [report, setReport] = useState<Report | null>(null);
   const [briefing, setBriefing] = useState(() => !wasBriefed() && run.decisions.length === 0);
   const [glossary, setGlossary] = useState(false);
+  const [card, setCard] = useState<string | null>(null);
+  useEffect(() => {
+    if (!card) return;
+    const id = window.setTimeout(() => setCard(null), 1150);
+    return () => window.clearTimeout(id);
+  }, [card]);
 
   if (s.over && !report) {
-    return <EndScreen run={run} played={played} onLeaderboard={onLeaderboard} onPractice={onPractice} onHome={onQuit} />;
+    return <EndScreen run={run} played={played} onHistory={onHistory} onPractice={onPractice} onHome={onQuit} onExpert={onExpert} />;
   }
 
   const commit = (d: Decision, turn: Turn) => {
@@ -67,7 +73,15 @@ export function PlayScreen({ run, onDecide, onQuit, onLeaderboard, onPractice }:
         <TurnView key={`${run.seed}-${s.month}`} s={s} run={run} onCommit={commit} onQuit={onQuit} blocked={briefing || glossary || !!report}
           onHelp={() => setGlossary(true)} onBriefing={() => setBriefing(true)} />
       )}
-      {report && <MonthReport report={report} onClose={() => setReport(null)} />}
+      {report && <MonthReport report={report} onClose={() => { setReport(null); if (!report.next.over) setCard(monthTitle(report.next)); }} />}
+      {card && (
+        <div className="month-card" aria-hidden="true">
+          <div className="text-center">
+            <div className="pix text-xs uppercase text-dim">{s.company.name}</div>
+            <div className="display text-6xl sm:text-7xl">{card}</div>
+          </div>
+        </div>
+      )}
       {briefing && !report && <Briefing onDone={endBriefing} />}
       {glossary && <Glossary onClose={() => setGlossary(false)} />}
     </>
@@ -129,6 +143,13 @@ function TurnView({ s, run, onCommit, onQuit, blocked, onHelp, onBriefing }: {
       {needExit && !blocked && turn.exitOffer && <ExitModal s={s} turn={turn} onSell={() => end(true)} onDecline={() => setExitSeen(true)} />}
     </div>
   );
+}
+
+function monthTitle(s: GameState): string {
+  const left = PARAMS.months - s.month + 1;
+  if (s.month === PARAMS.months) return 'FINAL MONTH';
+  if (s.board && s.board.deadline === s.month) return `MONTH ${s.month} · BOARD MEETING`;
+  return left <= 3 ? `MONTH ${s.month} · ${left} TO GO` : `MONTH ${s.month}`;
 }
 
 function ExitModal({ s, turn, onSell, onDecline }: { s: GameState; turn: Turn; onSell: () => void; onDecline: () => void }) {
@@ -206,6 +227,9 @@ function Dashboard({ s, run, turn, picks, toggle, onEnd, onQuit, onHelp, onBrief
               <span>{run.mode === 'daily' ? 'Daily run' : 'Practice'}</span>
               <span className="text-cyan">{MODES[s.config.mode].name} · {MODES[s.config.mode].title}</span>
               <span className={s.config.era === 'normal' ? '' : s.config.era === 'boom' ? 'text-accent' : 'text-fire'} title={ERAS[s.config.era].blurb}>{ERAS[s.config.era].name}</span>
+              <span title={SECTORS[s.config.sector ?? 'saas'].blurb}>{SECTORS[s.config.sector ?? 'saas'].name}</span>
+              {s.trait !== 'none' && <span className="text-warn" title={TRAITS[s.trait].blurb}>{TRAITS[s.trait].name}</span>}
+              {s.config.challenge && <span className="text-fire">{CHALLENGES.find((c) => c.id === s.config.challenge)?.name}</span>}
             </div>
             <div className="display truncate text-2xl">{s.company.name}</div>
             <div className="num mb-2 text-sm text-dim" data-testid="month">Month {s.month} of {PARAMS.months}</div>
@@ -237,6 +261,13 @@ function Dashboard({ s, run, turn, picks, toggle, onEnd, onQuit, onHelp, onBrief
           </Frame>
           {s.board && <BoardPanel s={s} meeting={!!turn.boardMeeting} />}
           {s.rival && <RivalPanel s={s} />}
+          {s.hires.length > 0 && <TeamPanel s={s} />}
+          {s.foundersCut && (
+            <Frame title="Founders without pay" hot="fire">
+              <p className="text-sm">Your savings: <b className="num">{usd(s.savings)}</b>, shrinking by {usd(PARAMS.founders.livingCost * s.founders)} a month. Unpaid for {s.unpaidMonths} month{s.unpaidMonths === 1 ? '' : 's'}.</p>
+              <p className="mt-1 text-xs text-dim">{s.founders >= 2 ? `Your co-founder walks out after ${PARAMS.founders.cofounderLeavesAfter} months without pay.` : 'When your savings run out, you go back on salary whether you like it or not.'}</p>
+            </Frame>
+          )}
           {statuses.length > 0 && (
             <div className="flex flex-wrap gap-2">
               {statuses.map((x) => <span key={x} className="pix bg-panel2 px-2 py-1 text-[10px] uppercase text-dim">{x}</span>)}
@@ -281,6 +312,7 @@ function Dashboard({ s, run, turn, picks, toggle, onEnd, onQuit, onHelp, onBrief
           </div>
           <ul className="grid content-start gap-1 text-sm">
             <Row k="Founders" v={`${s.founders} ${s.foundersCut ? '(unpaid)' : `at ${usd(s.founderSalary)}`}`} />
+            <Row k="Your savings" v={usd(s.savings)} />
             <Row k="Engineers" v={`${headcount(s, 'engineer')} (${ramped(s, 'engineer', s.month)} ramped)`} />
             <Row k="Sales reps" v={`${headcount(s, 'rep')} (${ramped(s, 'rep', s.month)} ramped)`} />
             <Row k="Marketers" v={String(headcount(s, 'marketer'))} />
@@ -351,6 +383,29 @@ function RivalPanel({ s }: { s: GameState }) {
           {[...s.rivalNews].reverse().slice(0, 5).map((n) => <li key={n}>{n}</li>)}
         </ul>
       )}
+    </Frame>
+  );
+}
+
+function TeamPanel({ s }: { s: GameState }) {
+  return (
+    <Frame title={`Your team · ${s.hires.length}`}>
+      <ul className="grid gap-1.5 text-sm">
+        {s.hires.slice(-8).map((h, i) => {
+          const t = TRAIT_LABEL[h.trait ?? 'steady'];
+          const ramp = PARAMS.hireTraits[h.trait ?? 'steady'].ramp;
+          const ready = s.month - h.hiredMonth >= ramp;
+          return (
+            <li key={`${h.name}-${h.hiredMonth}-${i}`} className="flex items-center justify-between gap-2" title={t.text}>
+              <span className="truncate"><b>{h.name ?? 'Early hire'}</b> <span className="text-dim">· {h.role === 'rep' ? 'sales' : h.role}</span></span>
+              <span className="flex shrink-0 items-center gap-2">
+                <span className={`pix px-1.5 text-[10px] uppercase ${h.trait === 'tenx' || h.trait === 'closer' ? 'bg-warn text-ink' : h.trait === 'mentor' ? 'bg-accent text-ink' : h.trait === 'slow_burn' ? 'bg-cyan text-ink' : 'bg-panel2 text-dim'}`}>{t.name}</span>
+                {!ready && <span className="pix text-[10px] uppercase text-dim">ramping</span>}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
     </Frame>
   );
 }
@@ -447,7 +502,7 @@ function MonthReport({ report, onClose }: { report: Report; onClose: () => void 
     }
   }
   const title = next.over
-    ? next.outcome === 'dead' ? `Month ${prev.month}: out of cash` : next.outcome === 'fired' ? `Month ${prev.month}: the board fired you` : next.outcome === 'acquired' ? `Month ${prev.month}: you sold` : 'Month 36: you made it'
+    ? next.outcome === 'dead' ? `Month ${prev.month}: out of cash` : next.outcome === 'fired' ? `Month ${prev.month}: the board fired you` : next.outcome === 'acquired' ? `Month ${prev.month}: you sold` : next.outcome === 'ipo' ? 'Month 36: you rang the bell' : 'Month 36: you made it'
     : `Month ${prev.month} report`;
   return (
     <Modal title={title} kicker={next.over ? 'Game over' : 'End of month'} tone={next.over ? (next.outcome === 'dead' || next.outcome === 'fired' ? 'danger' : 'accent') : undefined}>

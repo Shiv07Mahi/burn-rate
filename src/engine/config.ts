@@ -10,6 +10,10 @@ export interface GameConfig {
   era: Era;
   /** A computer-run rival startup chasing the same customers. */
   rival: boolean;
+  /** Missing means B2B software. */
+  sector?: Sector;
+  /** A weekly crisis challenge id. */
+  challenge?: string;
 }
 
 export const DEFAULT_CONFIG: GameConfig = { mode: 'medium', era: 'normal', rival: false };
@@ -32,8 +36,8 @@ export interface ModeDef {
 export const MODES: Record<Mode, ModeDef> = {
   easy: {
     name: 'Easy', title: 'Garage',
-    blurb: '$1M in the bank, a calm first 6 months, and the advisor explains every move.',
-    cash: 1_000_000, eventChance: 0.3, calmMonths: 6, shockChance: 0, vcChanceAdd: 0.1, valuationMult: 1, maxBurnMultiple: Infinity, gateGAdd: 0, explain: true,
+    blurb: '$700k in the bank, a calm first 6 months, and the advisor explains every move.',
+    cash: 700_000, eventChance: 0.3, calmMonths: 6, shockChance: 0, vcChanceAdd: 0.1, valuationMult: 1, maxBurnMultiple: Infinity, gateGAdd: 0, explain: true,
   },
   medium: {
     name: 'Medium', title: 'Seed',
@@ -79,10 +83,120 @@ export function dailyEra(isoDate: string): Era {
   return 'crash';
 }
 
-export const dailyConfig = (mode: Mode, isoDate: string): GameConfig => ({ mode, era: dailyEra(isoDate), rival: false });
+export const dailyConfig = (mode: Mode, isoDate: string): GameConfig => ({ mode, era: dailyEra(isoDate), rival: false, sector: dailySector(isoDate) });
+export const weeklyConfig = (week: string): GameConfig => ({ mode: 'medium', era: weeklyChallenge(week).id === 'crash_landing' ? 'crash' : 'normal', rival: false, challenge: weeklyChallenge(week).id });
 
 export function isConfig(x: unknown): x is GameConfig {
   if (!x || typeof x !== 'object') return false;
   const c = x as Record<string, unknown>;
-  return (MODE_IDS as string[]).includes(c.mode as string) && (ERA_IDS as string[]).includes(c.era as string) && typeof c.rival === 'boolean';
+  return (MODE_IDS as string[]).includes(c.mode as string) && (ERA_IDS as string[]).includes(c.era as string) && typeof c.rival === 'boolean'
+    && (c.sector === undefined || (SECTOR_IDS as string[]).includes(c.sector as string))
+    && (c.challenge === undefined || CHALLENGES.some((x) => x.id === c.challenge));
+}
+
+// ---------- Sectors and company traits ----------
+
+export type Sector = 'saas' | 'consumer' | 'fintech' | 'hardware';
+
+export interface SectorDef {
+  name: string;
+  blurb: string;
+  arpuMult: number;
+  customersMult: number;
+  churnMult: number;
+  grossMargin: number;
+  cacMult: number;
+  organicAdd: number;
+  valuationMult: number;
+  products: string[];
+}
+
+export const SECTORS: Record<Sector, SectorDef> = {
+  saas: {
+    name: 'B2B software', blurb: 'Steady subscriptions from small businesses. The classic startup.',
+    arpuMult: 1, customersMult: 1, churnMult: 1, grossMargin: 0.75, cacMult: 1, organicAdd: 0, valuationMult: 1, products: [],
+  },
+  consumer: {
+    name: 'Consumer app', blurb: 'Cheap plans, lots of users, cheap ads, and people leave fast. Growth is easy, keeping users is not.',
+    arpuMult: 0.12, customersMult: 8, churnMult: 1.6, grossMargin: 0.7, cacMult: 0.14, organicAdd: 4, valuationMult: 0.85,
+    products: ['Habit tracker for runners', 'Meal planning app for students', 'Language practice app for commuters', 'Budgeting app for couples'],
+  },
+  fintech: {
+    name: 'Fintech', blurb: 'Bigger contracts and sticky customers, thinner margins, and VCs love it. Regulators do not.',
+    arpuMult: 1.5, customersMult: 0.8, churnMult: 0.7, grossMargin: 0.6, cacMult: 1.4, organicAdd: 0, valuationMult: 1.2,
+    products: ['Payments for independent gyms', 'Cash flow forecasting for agencies', 'Payroll cards for gig workers', 'Invoice financing for wholesalers'],
+  },
+  hardware: {
+    name: 'Hardware', blurb: 'Expensive devices with a subscription. Customers rarely leave, but every unit costs you, and VCs pay less for it.',
+    arpuMult: 2, customersMult: 0.6, churnMult: 0.55, grossMargin: 0.45, cacMult: 1.8, organicAdd: 0, valuationMult: 0.6,
+    products: ['Smart sensors for cold storage', 'Connected scales for bakeries', 'Air quality monitors for schools', 'Tracking tags for rental bikes'],
+  },
+};
+
+export const SECTOR_IDS = Object.keys(SECTORS) as Sector[];
+
+export type Trait = 'none' | 'whale' | 'great_product' | 'viral' | 'expensive_team' | 'lean';
+
+export const TRAITS: Record<Trait, { name: string; blurb: string }> = {
+  none: { name: 'No quirks', blurb: 'A normal company. Your choices make the difference.' },
+  whale: { name: 'One whale customer', blurb: 'One big customer pays 40% of your revenue. Lose them and it hurts.' },
+  great_product: { name: 'Great product, no sales', blurb: 'The product is excellent, but nobody has ever sold it and you spend nothing on ads.' },
+  viral: { name: 'Viral but leaky', blurb: 'Word of mouth brings people in. Plenty of them leave again.' },
+  expensive_team: { name: 'Expensive team', blurb: 'Senior engineers: better product, bigger payroll.' },
+  lean: { name: 'Lean start', blurb: 'Less cash in the bank, and a cheaper company to run.' },
+};
+
+export const TRAIT_IDS = Object.keys(TRAITS) as Trait[];
+
+/** Today's sector for the daily runs. Mostly B2B software, with the others mixed in. */
+export function dailySector(isoDate: string): Sector {
+  const x = cyrb128(`sector|${isoDate}`)[1] % 10;
+  if (x < 5) return 'saas';
+  if (x < 7) return 'consumer';
+  if (x < 9) return 'fintech';
+  return 'hardware';
+}
+
+// ---------- Weekly crisis challenges ----------
+
+export interface ChallengeDef {
+  id: string;
+  name: string;
+  brief: string;
+}
+
+export const CHALLENGES: ChallengeDef[] = [
+  { id: 'series_a_fell', name: 'The Series A fell through', brief: 'Your lead investor pulled out. You have 4 months of cash, a bigger team than you can afford, and investors who heard. Survive to month 36.' },
+  { id: 'whale_leaves', name: 'The whale is leaving', brief: 'Half your revenue comes from one customer, and they just gave notice for month 3. Replace them before the cash runs out.' },
+  { id: 'crash_landing', name: 'Crash landing', brief: 'You raised at the top. Now the market has crashed, VCs are gone and churn is climbing. Make it to month 36.' },
+  { id: 'solo_founder', name: 'Solo founder', brief: 'Your co-founder left with the best engineer. The product is behind and you are on your own. Rebuild it.' },
+  { id: 'blitzscale', name: 'Blitzscale hangover', brief: 'You grew fast on ad money. Now ads are expensive, burn is huge and you have 6 months. Find a profitable shape.' },
+];
+
+/** Days since 1970-01-01 for a civil date, without the clock or Date. */
+function daysFromCivil(y: number, m: number, d: number): number {
+  y -= m <= 2 ? 1 : 0;
+  const era = Math.floor(y / 400);
+  const yoe = y - era * 400;
+  const doy = Math.floor((153 * (m + (m > 2 ? -3 : 9)) + 2) / 5) + d - 1;
+  const doe = yoe * 365 + Math.floor(yoe / 4) - Math.floor(yoe / 100) + doy;
+  return era * 146097 + doe - 719468;
+}
+
+/** ISO week label, like 2027-W03, for a date written as YYYY-MM-DD. */
+export function isoWeek(isoDate: string): string {
+  const [y, m, d] = isoDate.split('-').map(Number);
+  const days = daysFromCivil(y, m, d);
+  const weekday = (((days + 3) % 7) + 7) % 7; // Monday = 0
+  const thursday = days - weekday + 3;
+  // The ISO year is the year of that Thursday.
+  let ty = y;
+  if (thursday < daysFromCivil(y, 1, 1)) ty = y - 1;
+  else if (thursday >= daysFromCivil(y + 1, 1, 1)) ty = y + 1;
+  const week = Math.floor((thursday - daysFromCivil(ty, 1, 1)) / 7) + 1;
+  return `${ty}-W${String(week).padStart(2, '0')}`;
+}
+
+export function weeklyChallenge(week: string): ChallengeDef {
+  return CHALLENGES[cyrb128(`challenge|${week}`)[2] % CHALLENGES.length];
 }

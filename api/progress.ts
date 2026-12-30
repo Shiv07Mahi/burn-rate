@@ -1,6 +1,6 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { authConfigured, bearer, getProgress, saveProgress, verifyToken } from '../server/auth';
-import { HttpError } from '../server/leaderboard';
+import { HttpError } from '../server/http';
 import { redisConfigured, upstashStore } from '../server/upstash';
 import { jsonBody } from './_util';
 

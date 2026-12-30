@@ -186,4 +186,6 @@ export const MOVE_ICON: Record<string, keyof typeof ICONS> = {
   layoff: 'door',
   venture_debt: 'bank',
   pitch: 'briefcase',
+  pivot: 'rocket',
+  restore_salaries: 'coin',
 };

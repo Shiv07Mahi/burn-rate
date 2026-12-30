@@ -1,15 +1,26 @@
 import { PARAMS } from './params';
 import { ERAS } from './config';
 import type { GameState, MonthRecord, Role } from './state';
-import { active, cents, clamp, interp, product, sum } from './util';
+import { active, cents, clamp, interp, product, sum, usd } from './util';
 
 const P = PARAMS;
 
 export const mrrOf = (s: GameState) => s.customers * s.arpu + s.enterpriseMrr;
 
+/** Output of the ramped-up hires in a role, weighted by trait. A steady hire counts 1. */
 export function ramped(s: GameState, role: Role, month: number): number {
-  return s.hires.filter((h) => h.role === role && month - h.hiredMonth >= P.growth.rampMonths).length;
+  let out = 0;
+  for (const h of s.hires) {
+    if (h.role !== role) continue;
+    const t = P.hireTraits[h.trait ?? 'steady'];
+    const ramp = h.trait ? t.ramp : P.growth.rampMonths;
+    if (month - h.hiredMonth >= ramp) out += t.output;
+  }
+  return out;
 }
+
+/** Morale change a month from hire traits. */
+export const traitMorale = (s: GameState) => s.hires.reduce((a, h) => a + P.hireTraits[h.trait ?? 'steady'].morale, 0);
 
 export const headcount = (s: GameState, role: Role) => s.hires.filter((h) => h.role === role).length;
 
@@ -137,9 +148,36 @@ export function applyMonth(s: GameState, eps: number): MonthRecord {
   }
   s.peakMrr = Math.max(s.peakMrr, m.mrr);
   // Morale drifts back toward its resting level; unpaid founders drag it down.
-  let morale = s.morale + (P.morale.rest - s.morale) * P.morale.drift;
+  let morale = s.morale + (P.morale.rest - s.morale) * P.morale.drift + traitMorale(s);
   if (s.foundersCut) morale += P.morale.unpaidFounders;
   s.morale = Math.round(clamp(morale, 0, 100));
+
+  // Founders without a salary live off their savings, and a co-founder only waits so long.
+  if (s.foundersCut) {
+    s.unpaidMonths += 1;
+    s.savings = Math.max(0, s.savings - P.founders.livingCost * s.founders);
+    if (s.founders >= 2 && s.unpaidMonths >= P.founders.cofounderLeavesAfter) {
+      s.founders -= 1;
+      s.quality = Math.max(0, s.quality - 8);
+      s.morale = Math.max(0, s.morale - 15);
+      s.flags.cofounderLeft = t;
+      s.log.push(`Your co-founder walked out after ${s.unpaidMonths} months without pay. Quality -8, morale -15.`);
+    }
+    if (s.savings <= 0) {
+      s.foundersCut = false;
+      s.unpaidMonths = 0;
+      s.morale = Math.max(0, s.morale - 5);
+      s.log.push('Your savings ran out, so the founders are back on salary.');
+    }
+  } else {
+    s.unpaidMonths = 0;
+  }
+  for (const x of s.scheduled) {
+    if (x.month === t && x.kind === 'whaleLeaves') {
+      s.log.push(`The whale left: ${usd(s.enterpriseMrr)} of monthly revenue gone`);
+      s.enterpriseMrr = 0;
+    }
+  }
 
   const paidAndSales = m.newPaid + m.newSales;
   const salesPay = s.hires.filter((h) => h.role === 'rep' || h.role === 'marketer').reduce((a, h) => a + h.salary, 0);

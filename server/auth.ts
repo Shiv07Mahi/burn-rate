@@ -1,10 +1,10 @@
 // Optional accounts: a username and a password, nothing else. Passwords are
 // hashed with bcrypt. Sessions are signed tokens (HS256) made with the
 // AUTH_SECRET environment variable, which only lives in Vercel.
-import { createHmac, timingSafeEqual } from 'node:crypto';
+import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import { BADGES, MODE_IDS, type Mode } from '../src/engine';
-import { HttpError, validNickname } from './leaderboard';
+import { HttpError, validNickname } from './http';
 
 export interface KV {
   get(key: string): Promise<string | null>;
@@ -13,16 +13,42 @@ export interface KV {
   allow(bucket: string, limit: number, windowSeconds: number): Promise<boolean>;
 }
 
+export const THEMES = ['pixel', 'future', 'terminal', 'ledger', 'blueprint'] as const;
+export type Theme = (typeof THEMES)[number];
+
+/** One finished run, as kept in your history. */
+export interface HistoryEntry {
+  id: string;
+  date: string; // YYYY-MM-DD, UTC
+  kind: 'daily' | 'practice' | 'weekly' | 'challenge';
+  mode: Mode;
+  seed: string;
+  company: string;
+  outcome: string;
+  payout: number;
+  month: number;
+  peakMrr: number;
+}
+
 export interface Progress {
   hardUnlocked: boolean;
   badges: string[];
   best: Partial<Record<Mode, number>>;
   games: number;
-  theme: 'pixel' | 'future';
+  theme: Theme;
   music: boolean;
+  history: HistoryEntry[];
+  streak: number;
+  lastDaily: string;
+  cosmetics: { office: string; outfit: string };
 }
 
-export const EMPTY_PROGRESS: Progress = { hardUnlocked: false, badges: [], best: {}, games: 0, theme: 'pixel', music: false };
+export const EMPTY_PROGRESS: Progress = {
+  hardUnlocked: false, badges: [], best: {}, games: 0, theme: 'pixel', music: false,
+  history: [], streak: 0, lastDaily: '', cosmetics: { office: 'default', outfit: 'default' },
+};
+export const HISTORY_DAYS = 30;
+export const HISTORY_MAX = 120;
 
 const TOKEN_DAYS = 30;
 const BCRYPT_COST = 10;
@@ -78,16 +104,45 @@ export interface AuthResult {
   token: string;
   username: string;
   progress: Progress;
+  /** Shown once, at sign-up or after a reset. The only way back into the account. */
+  recoveryCode?: string;
 }
+
+const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+export function newRecoveryCode(): string {
+  const b = randomBytes(12);
+  let out = '';
+  for (let i = 0; i < 12; i++) out += CODE_CHARS[b[i] % CODE_CHARS.length] + (i % 4 === 3 && i < 11 ? '-' : '');
+  return out;
+}
+const normCode = (c: unknown) => (typeof c === 'string' ? c.toUpperCase().replace(/[^A-Z0-9]/g, '') : '');
 
 export async function register(kv: KV, raw: unknown, ip: string, secret: string): Promise<AuthResult> {
   const { username, password } = creds(raw);
   if (!(await kv.allow(`rl:reg:${ip}`, 5, 3600))) throw new HttpError(429, 'Too many new accounts from this network. Try again in an hour.');
   const hash = await bcrypt.hash(password, BCRYPT_COST);
-  const ok = await kv.setNx(userKey(username), JSON.stringify({ name: username, hash, created: Date.now() }));
+  const recoveryCode = newRecoveryCode();
+  const recovery = await bcrypt.hash(normCode(recoveryCode), BCRYPT_COST);
+  const ok = await kv.setNx(userKey(username), JSON.stringify({ name: username, hash, recovery, created: Date.now() }));
   if (!ok) throw new HttpError(409, 'That username is taken');
   await kv.set(progKey(username), JSON.stringify(EMPTY_PROGRESS));
-  return { token: signToken(username, secret), username, progress: { ...EMPTY_PROGRESS } };
+  return { token: signToken(username, secret), username, progress: { ...EMPTY_PROGRESS }, recoveryCode };
+}
+
+/** Reset a forgotten password with the recovery code. Gives a new code. */
+export async function recover(kv: KV, raw: unknown, ip: string, secret: string): Promise<AuthResult> {
+  const { username, password } = creds(raw);
+  const code = normCode((raw as Record<string, unknown>).code);
+  if (!(await kv.allow(`rl:recover:${ip}`, 10, 3600))) throw new HttpError(429, 'Too many reset attempts. Try again in an hour.');
+  if (!(await kv.allow(`rl:recover:u:${username.toLowerCase()}`, 5, 3600))) throw new HttpError(429, 'Too many reset attempts for this account. Try again in an hour.');
+  const rec = await kv.get(userKey(username));
+  const user = rec ? (JSON.parse(rec) as { name: string; hash: string; recovery?: string; created: number }) : null;
+  const ok = await bcrypt.compare(code, user?.recovery ?? dummy());
+  if (!user || !user.recovery || !ok) throw new HttpError(401, 'Wrong username or recovery code');
+  const recoveryCode = newRecoveryCode();
+  const next = { ...user, hash: await bcrypt.hash(password, BCRYPT_COST), recovery: await bcrypt.hash(normCode(recoveryCode), BCRYPT_COST) };
+  await kv.set(userKey(username), JSON.stringify(next));
+  return { token: signToken(user.name, secret), username: user.name, progress: await getProgress(kv, user.name), recoveryCode };
 }
 
 export async function login(kv: KV, raw: unknown, ip: string, secret: string): Promise<AuthResult> {
@@ -129,9 +184,43 @@ export function mergeProgress(cur: Progress, raw: unknown): Progress {
     }
   }
   if (typeof b.games === 'number' && Number.isInteger(b.games) && b.games >= 0 && b.games < 1e6) out.games = Math.max(out.games, b.games);
-  if (b.theme === 'pixel' || b.theme === 'future') out.theme = b.theme;
+  if (typeof b.theme === 'string' && (THEMES as readonly string[]).includes(b.theme)) out.theme = b.theme as Theme;
   if (typeof b.music === 'boolean') out.music = b.music;
+  if (typeof b.streak === 'number' && Number.isInteger(b.streak) && b.streak >= 0 && b.streak < 10_000) out.streak = b.streak;
+  if (typeof b.lastDaily === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(b.lastDaily) && b.lastDaily >= out.lastDaily) out.lastDaily = b.lastDaily;
+  if (b.cosmetics && typeof b.cosmetics === 'object') {
+    const c = b.cosmetics as Record<string, unknown>;
+    out.cosmetics = {
+      office: typeof c.office === 'string' && /^[a-z_]{1,20}$/.test(c.office) ? c.office : out.cosmetics.office,
+      outfit: typeof c.outfit === 'string' && /^[a-z_]{1,20}$/.test(c.outfit) ? c.outfit : out.cosmetics.outfit,
+    };
+  }
+  if (Array.isArray(b.history)) out.history = mergeHistory(out.history, b.history);
   return out;
+}
+
+const KINDS = ['daily', 'practice', 'weekly', 'challenge'];
+function cleanEntry(x: unknown): HistoryEntry | null {
+  if (!x || typeof x !== 'object') return null;
+  const e = x as Record<string, unknown>;
+  const str = (v: unknown, max: number) => (typeof v === 'string' && v.length <= max ? v : null);
+  const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 && v < 1e12 ? Math.round(v) : null);
+  const id = str(e.id, 64), date = str(e.date, 10), seed = str(e.seed, 64), company = str(e.company, 40), outcome = str(e.outcome, 12);
+  const payout = num(e.payout), month = num(e.month), peakMrr = num(e.peakMrr);
+  if (!id || !date || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !seed || !company || !outcome || payout === null || month === null || peakMrr === null) return null;
+  if (!KINDS.includes(e.kind as string) || !(MODE_IDS as string[]).includes(e.mode as string)) return null;
+  return { id, date, kind: e.kind as HistoryEntry['kind'], mode: e.mode as Mode, seed, company, outcome, payout, month, peakMrr };
+}
+
+/** Union by id, newest first, only the last 30 days. */
+export function mergeHistory(a: HistoryEntry[], incoming: unknown[], today = new Date().toISOString().slice(0, 10)): HistoryEntry[] {
+  const cutoff = new Date(Date.parse(`${today}T00:00:00Z`) - HISTORY_DAYS * 86_400_000).toISOString().slice(0, 10);
+  const byId = new Map(a.map((e) => [e.id, e]));
+  for (const x of incoming.slice(0, HISTORY_MAX)) {
+    const e = cleanEntry(x);
+    if (e && !byId.has(e.id)) byId.set(e.id, e);
+  }
+  return [...byId.values()].filter((e) => e.date >= cutoff).sort((x, y) => (x.date < y.date ? 1 : x.date > y.date ? -1 : x.id < y.id ? 1 : -1)).slice(0, HISTORY_MAX);
 }
 
 export async function saveProgress(kv: KV, username: string, raw: unknown): Promise<Progress> {

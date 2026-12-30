@@ -1,30 +1,58 @@
 import { Suspense, lazy, useCallback, useEffect, useState, type ReactNode } from 'react';
-import { DEFAULT_CONFIG, dailySeed, type Decision, type GameConfig } from '../engine';
+import { DEFAULT_CONFIG, dailySeed, isConfig, isoWeek, weeklyConfig, weeklySeed, type Decision, type GameConfig } from '../engine';
 import { AccountModal } from './components/Account';
 import type { StartKind } from './components/ModePicker';
-import { startMusic, stopMusic, setMusicTheme } from './music';
-import { syncOnLoad, updateProgress, useAccount, useProgress } from './progress';
 import { HomeScreen } from './screens/Home';
-import { LeaderboardScreen } from './screens/Leaderboard';
 import { FLAME } from './pixel/sprites';
 import { SpriteIcon } from './pixel/scenes';
 import { setSound, useSound } from './sound';
+import { startMusic, stopMusic, setMusicTheme } from './music';
+import { THEMES, THEME_INFO, syncOnLoad, updateProgress, useAccount, useProgress, type Theme } from './progress';
 import { dailyDone, loadRun, randomPracticeSeed, saveRun, todayUtc, type SavedRun } from './storage';
 
 const PlayScreen = lazy(() => import('./screens/Play').then((m) => ({ default: m.PlayScreen })));
 const EngineScreen = lazy(() => import('./screens/How').then((m) => ({ default: m.HowScreen })));
 const AboutScreen = lazy(() => import('./screens/About').then((m) => ({ default: m.AboutScreen })));
+const HistoryScreen = lazy(() => import('./screens/History').then((m) => ({ default: m.HistoryScreen })));
+const MechanicsScreen = lazy(() => import('./screens/Mechanics').then((m) => ({ default: m.MechanicsScreen })));
+const GuideScreen = lazy(() => import('./screens/Guide').then((m) => ({ default: m.GuideScreen })));
+const ExpertScreen = lazy(() => import('./screens/Expert').then((m) => ({ default: m.ExpertScreen })));
 
-export type Route = 'home' | 'play' | 'leaderboard' | 'engine' | 'about';
+export type Route = 'home' | 'play' | 'history' | 'engine' | 'mechanics' | 'guide' | 'about' | 'expert';
+const ROUTES: Route[] = ['play', 'history', 'engine', 'mechanics', 'guide', 'about', 'expert'];
 
-const routeFromHash = (): Route => {
-  const h = window.location.hash.replace(/^#\/?/, '');
-  if (h === 'how') return 'engine';
-  return (['play', 'leaderboard', 'engine', 'about'] as const).find((r) => r === h) ?? 'home';
-};
+/** A challenge from a friend: the same company, and a score to beat. */
+export interface ChallengeLink {
+  seed: string;
+  config: GameConfig;
+  payout: number;
+  name: string;
+  outcome: string;
+}
+
+function parseHash(): { route: Route; challenge: ChallengeLink | null } {
+  const raw = window.location.hash.replace(/^#\/?/, '');
+  const [path, query = ''] = raw.split('?');
+  if (path === 'c') {
+    const q = new URLSearchParams(query);
+    try {
+      const config = JSON.parse(atob(q.get('k') ?? '')) as unknown;
+      const seed = q.get('s') ?? '';
+      if (isConfig(config) && /^[a-z0-9|-]{4,64}$/i.test(seed)) {
+        return { route: 'home', challenge: { seed, config, payout: Math.max(0, Number(q.get('p')) || 0), name: (q.get('n') ?? 'A friend').slice(0, 16), outcome: (q.get('o') ?? '').slice(0, 12) } };
+      }
+    } catch {
+      /* a broken link just opens the home page */
+    }
+    return { route: 'home', challenge: null };
+  }
+  if (path === 'how') return { route: 'engine', challenge: null };
+  return { route: ROUTES.find((r) => r === path) ?? 'home', challenge: null };
+}
 
 export function App() {
-  const [route, setRoute] = useState<Route>(routeFromHash);
+  const [{ route, challenge: initialChallenge }, setNav] = useState(parseHash);
+  const [challenge, setChallenge] = useState<ChallengeLink | null>(initialChallenge);
   const [run, setRun] = useState<SavedRun | null>(() => loadRun());
   const sound = useSound();
   const progress = useProgress();
@@ -48,44 +76,63 @@ export function App() {
     return () => window.removeEventListener('pointerdown', go);
   }, [progress.music, progress.theme]);
 
-  const toggleMusic = () => {
-    if (progress.music) stopMusic();
-    else startMusic(progress.theme);
-    updateProgress({ music: !progress.music });
-  };
-  const toggleTheme = () => {
-    const next = progress.theme === 'pixel' ? 'future' : 'pixel';
-    updateProgress({ theme: next });
-    if (progress.music) {
-      stopMusic();
-      startMusic(next);
-    }
-  };
-
   useEffect(() => {
-    const on = () => setRoute(routeFromHash());
+    const on = () => {
+      const next = parseHash();
+      setNav(next);
+      if (next.challenge) setChallenge(next.challenge);
+    };
     window.addEventListener('hashchange', on);
     return () => window.removeEventListener('hashchange', on);
   }, []);
 
   useEffect(() => {
-    const titles: Record<Route, string> = { home: 'Burn Rate', play: 'Burn Rate · Play', leaderboard: 'Burn Rate · Leaderboard', engine: 'Burn Rate · The engine', about: 'Burn Rate · About' };
+    const titles: Record<Route, string> = {
+      home: 'Burn Rate', play: 'Burn Rate · Play', history: 'Burn Rate · Your history', engine: 'Burn Rate · The engine',
+      mechanics: 'Burn Rate · Mechanics', guide: 'Burn Rate · Understand the game', about: 'Burn Rate · About', expert: 'Burn Rate · Watch the expert',
+    };
     document.title = titles[route];
   }, [route]);
 
   const go = useCallback((r: Route) => {
     window.location.hash = r === 'home' ? '/' : `/${r}`;
-    setRoute(r);
+    setNav({ route: r, challenge: null });
     window.scrollTo(0, 0);
   }, []);
 
-  const start = (kind: StartKind, config: GameConfig = DEFAULT_CONFIG) => {
-    const today = todayUtc();
-    const seed = kind === 'daily' ? dailySeed(today) : randomPracticeSeed();
-    const next: SavedRun = { seed, mode: kind === 'daily' && dailyDone(today, config.mode) ? 'practice' : kind, config, decisions: [] };
+  const toggleMusic = () => {
+    if (progress.music) stopMusic();
+    else startMusic(progress.theme);
+    updateProgress({ music: !progress.music });
+  };
+  const setTheme = (t: Theme) => {
+    updateProgress({ theme: t });
+    if (progress.music) {
+      stopMusic();
+      startMusic(t);
+    }
+  };
+
+  const begin = (next: SavedRun) => {
     saveRun(next);
     setRun(next);
     go('play');
+  };
+
+  const start = (kind: StartKind, config: GameConfig = DEFAULT_CONFIG) => {
+    const today = todayUtc();
+    if (kind === 'weekly') {
+      const week = isoWeek(today);
+      begin({ seed: weeklySeed(week), mode: 'weekly', config: weeklyConfig(week), decisions: [] });
+      return;
+    }
+    const seed = kind === 'daily' ? dailySeed(today) : randomPracticeSeed();
+    begin({ seed, mode: kind === 'daily' && dailyDone(today, config.mode) ? 'practice' : kind, config, decisions: [] });
+  };
+
+  const acceptChallenge = (c: ChallengeLink) => {
+    begin({ seed: c.seed, mode: 'challenge', config: c.config, decisions: [], target: { payout: c.payout, name: c.name } });
+    setChallenge(null);
   };
 
   const decide = (d: Decision) => {
@@ -103,26 +150,29 @@ export function App() {
     go('home');
   };
 
-  const home = <HomeScreen onStart={start} run={run} onResume={() => go('play')} onGo={go} />;
+  const home = <HomeScreen onStart={start} run={run} onResume={() => go('play')} onGo={go} challenge={challenge} onChallenge={acceptChallenge} onDismissChallenge={() => setChallenge(null)} />;
 
   return (
     <div className="min-h-screen bg-ink text-fg">
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:bg-accent focus:px-3 focus:py-2 focus:text-ink">Skip to content</a>
       <header className="sticky top-0 z-40 border-b-4 border-line bg-ink/95 backdrop-blur">
-        <nav className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3" aria-label="Main">
+        <nav className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-3" aria-label="Main">
           <button onClick={() => go('home')} className="flex items-center gap-2" aria-label="Burn Rate home">
             <SpriteIcon sprite={FLAME[0]} scale={3} />
             <span className="display text-xl tracking-wide">BURN<span className="text-fire">RATE</span></span>
           </button>
-          <div className="flex items-center gap-1 sm:gap-2">
+          <div className="flex flex-wrap items-center gap-1 sm:gap-2">
             <NavLink onClick={() => (run ? go('play') : go('home'))} active={route === 'play'}>{run ? 'Resume' : 'Play'}</NavLink>
-            <NavLink onClick={() => go('leaderboard')} active={route === 'leaderboard'}>Board</NavLink>
-            <NavLink onClick={() => go('engine')} active={route === 'engine'} className="hidden sm:inline-block">Engine</NavLink>
+            <NavLink onClick={() => go('history')} active={route === 'history'}>History</NavLink>
+            <NavLink onClick={() => go('engine')} active={route === 'engine'}>Engine</NavLink>
+            <NavLink onClick={() => go('mechanics')} active={route === 'mechanics'} testId="nav-mechanics">Mechanics</NavLink>
+            <NavLink onClick={() => go('guide')} active={route === 'guide'} testId="nav-guide">Understand the game</NavLink>
             <NavLink onClick={() => go('about')} active={route === 'about'}>About</NavLink>
-            <button onClick={toggleTheme} aria-label={`Theme: ${progress.theme === 'pixel' ? 'Pixel' : 'Futuristic'}. Switch theme`} title="Switch theme" data-testid="theme-toggle"
+            <label className="sr-only" htmlFor="theme">Theme</label>
+            <select id="theme" value={progress.theme} onChange={(e) => setTheme(e.target.value as Theme)} data-testid="theme-select" title="Theme"
               className="pix ml-1 bg-panel2 px-2 py-1 text-[10px] uppercase text-dim hover:text-fg">
-              {progress.theme === 'pixel' ? '▦ Pixel' : '◇ Future'}
-            </button>
+              {THEMES.map((t) => <option key={t} value={t}>{THEME_INFO[t].name}</option>)}
+            </select>
             <button onClick={toggleMusic} aria-pressed={progress.music} aria-label={progress.music ? 'Music on' : 'Music off'} title="Music" data-testid="music-toggle"
               className={`pix bg-panel2 px-2 py-1 text-[10px] uppercase hover:text-fg ${progress.music ? 'text-accent' : 'text-dim'}`}>
               ♫
@@ -141,10 +191,13 @@ export function App() {
       <main id="main" className="mx-auto max-w-6xl px-4 py-6">
         <Suspense fallback={<p className="pix text-sm text-dim">Loading…</p>}>
           {route === 'home' && home}
-          {route === 'play' && (run ? <PlayScreen run={run} onDecide={decide} onQuit={quit} onLeaderboard={() => go('leaderboard')} onPractice={() => start('practice', { ...(run.config ?? DEFAULT_CONFIG) })} /> : home)}
-          {route === 'leaderboard' && <LeaderboardScreen onHome={() => go('home')} />}
+          {route === 'play' && (run ? <PlayScreen run={run} onDecide={decide} onQuit={quit} onHistory={() => go('history')} onPractice={() => start('practice', { ...(run.config ?? DEFAULT_CONFIG) })} onExpert={() => go('expert')} /> : home)}
+          {route === 'history' && <HistoryScreen onPlay={() => go('home')} onReplay={(e) => begin({ seed: e.seed, mode: 'practice', config: e.config ?? DEFAULT_CONFIG, decisions: [] })} />}
           {route === 'engine' && <EngineScreen />}
+          {route === 'mechanics' && <MechanicsScreen />}
+          {route === 'guide' && <GuideScreen onPlay={() => go('home')} />}
           {route === 'about' && <AboutScreen onPlay={() => go('home')} />}
+          {route === 'expert' && <ExpertScreen onPlay={() => go('home')} />}
         </Suspense>
       </main>
       {accountOpen && <AccountModal onClose={() => setAccountOpen(false)} />}
@@ -153,9 +206,9 @@ export function App() {
   );
 }
 
-function NavLink({ children, onClick, active, className = '' }: { children: ReactNode; onClick: () => void; active?: boolean; className?: string }) {
+function NavLink({ children, onClick, active, className = '', testId }: { children: ReactNode; onClick: () => void; active?: boolean; className?: string; testId?: string }) {
   return (
-    <button onClick={onClick} aria-current={active ? 'page' : undefined}
+    <button onClick={onClick} aria-current={active ? 'page' : undefined} data-testid={testId}
       className={`pix px-2 py-1 text-[11px] uppercase sm:text-xs ${active ? 'bg-panel2 text-accent' : 'text-dim hover:text-fg'} ${className}`}>
       {children}
     </button>
@@ -173,8 +226,11 @@ function Footer({ go }: { go: (r: Route) => void }) {
         <div>
           <div className="pix text-[11px] uppercase text-dim">Game</div>
           <ul className="mt-2 grid gap-1 text-sm">
-            <li><button className="hover:text-accent" onClick={() => go('play')}>Play</button></li>
-            <li><button className="hover:text-accent" onClick={() => go('leaderboard')}>Leaderboard</button></li>
+            <li><button className="hover:text-accent" onClick={() => go('home')}>Play</button></li>
+            <li><button className="hover:text-accent" onClick={() => go('history')}>Your history</button></li>
+            <li><button className="hover:text-accent" onClick={() => go('expert')}>Watch the expert</button></li>
+            <li><button className="hover:text-accent" onClick={() => go('guide')}>Understand the game</button></li>
+            <li><button className="hover:text-accent" onClick={() => go('mechanics')}>Every mechanic</button></li>
             <li><button className="hover:text-accent" onClick={() => go('engine')}>How the engine works</button></li>
           </ul>
         </div>

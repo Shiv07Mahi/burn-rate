@@ -3,6 +3,7 @@
 import { PARAMS } from './params';
 import { headcount, mrrOf } from './economics';
 import { project } from './preview';
+import { expertPolicy } from './expert';
 import type { Choice, Decision, GameState, MoveId, Turn } from './state';
 
 const firstOffered = (t: Turn, prefs: MoveId[], n = 2): MoveId[] => prefs.filter((m) => t.offers.includes(m)).slice(0, n);
@@ -25,6 +26,11 @@ const growthOf = (s: GameState) => {
   const h = s.history;
   return h.length >= 3 && h[h.length - 3].mrr > 0 ? h[h.length - 1].mrr / h[h.length - 3].mrr : 1;
 };
+
+/** The rival plays like the expert on Hard, and like a sensible founder otherwise. */
+export function rivalPolicy(s: GameState, t: Turn): Decision {
+  return s.config.mode === 'hard' ? expertPolicy(s, t) : balancedPolicy(s, t);
+}
 
 export function balancedPolicy(s: GameState, t: Turn): Decision {
   const p = project(s);

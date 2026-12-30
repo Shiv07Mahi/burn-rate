@@ -48,6 +48,9 @@ export function finalize(s: GameState): Result {
     if (mrr * 12 < firstArr * PARAMS.scoring.zombieArrGrowth) {
       outcome = 'zombie';
       exitValue = mrr * 12 * PARAMS.scoring.zombieMultiple;
+    } else if (mrr * 12 >= PARAMS.scoring.ipoArr) {
+      outcome = 'ipo';
+      exitValue = endValuation(s) * PARAMS.scoring.ipoMultiple;
     } else {
       outcome = 'survivor';
       exitValue = endValuation(s);
@@ -69,10 +72,10 @@ export function finalize(s: GameState): Result {
   };
 }
 
-/** One number for the leaderboard's sorted set. Anyone alive at the end
- * ranks above anyone who died; the dead rank by month, then by peak MRR. */
+/** One number for the leaderboard's sorted set. Everyone who did not go
+ * broke ranks by what they took home, however the game ended. The dead rank
+ * below them, by the month they died, then by peak MRR. */
 export function rankScore(outcome: Outcome, payout: number, deathMonth: number, peakMrr: number): number {
   if (outcome === 'dead') return deathMonth * 10_000_000 + Math.min(Math.round(peakMrr), 9_999_999);
-  if (outcome === 'fired') return 500_000_000_000 + Math.round(payout);
   return 1_000_000_000_000 + Math.round(payout);
 }

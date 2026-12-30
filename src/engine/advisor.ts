@@ -6,6 +6,7 @@ import { MOVES } from './moves';
 import { project } from './preview';
 import type { GameState, Turn } from './state';
 import { pct, usd } from './util';
+import { marketBar } from './economics';
 
 export type Tone = 'info' | 'good' | 'warn' | 'danger';
 export interface Advice {
@@ -27,6 +28,29 @@ export function advise(s: GameState, turn: Turn): Advice {
 
   if (s.month === 1 && s.history.length === 0) {
     return { tone: 'info', title: 'Month 1', text: 'Pick up to 2 moves, then end the month. Watch the fuse: runway is how many months of cash you have left at this burn.' };
+  }
+  if (turn.exitOffer) {
+    const x = turn.exitOffer;
+    return { tone: x.multiple >= 5 ? 'good' : 'info', title: `${x.buyer} offers ${x.multiple}x revenue`, text: x.multiple >= 5 ? `That is a strong price: ${usd(x.value)}. Keep building only if you are sure you will be worth more by month 36.` : `${usd(x.value)} is a modest price. With ${runway.toFixed(0)} months of runway, you may do better by growing.` };
+  }
+  if (turn.boardMeeting && s.board) {
+    const short = s.board.target - mrr;
+    return { tone: short > 0 ? 'danger' : 'good', title: 'Board meeting this month', text: short > 0 ? `You are ${usd(short)} short of the board's target. ${s.board.strikes === 1 ? 'One more strike and you are fired.' : 'Missing it is a strike.'} Moves that add MRR right now matter most: a price rise or an enterprise deal.` : 'You are on target. Ending the month earns the board\'s trust.' };
+  }
+  if (s.foundersCut && s.founders >= 2 && s.unpaidMonths >= PARAMS.founders.cofounderLeavesAfter - 2) {
+    return { tone: 'danger', title: 'Your co-founder is close to leaving', text: `Unpaid for ${s.unpaidMonths} months. At ${PARAMS.founders.cofounderLeavesAfter}, they walk and take product knowledge with them. Paying the founders again keeps them.` };
+  }
+  if (s.month >= PARAMS.stagnation.fromMonth - 2 && s.history.length > 6) {
+    const then = s.history[s.history.length - 6]?.mrr ?? 0;
+    if (then > 0 && mrr / then < PARAMS.stagnation.minGrowth && (s.month - PARAMS.stagnation.fromMonth + 6) % 6 >= 4) {
+      return { tone: 'warn', title: 'Growth has stalled', text: `MRR is up only ${Math.round((mrr / then - 1) * 100)}% in 6 months. Under ${Math.round((PARAMS.stagnation.minGrowth - 1) * 100)}%, your best people start leaving. Find growth: a partnership, ads that pay back, or a pivot.` };
+    }
+  }
+  if (s.rival && !s.rival.over && s.rival.quality > s.quality + 10) {
+    return { tone: 'warn', title: 'Your rival has the better product', text: `Their quality is ${Math.round(s.rival.quality)}, yours ${Math.round(s.quality)}. They win more of every month's new customers. Engineers or a big feature close the gap.` };
+  }
+  if (s.quality < marketBar(s.month) - 10) {
+    return { tone: 'warn', title: 'The product is falling behind', text: `Customers expect quality of ${marketBar(s.month)}. Yours is ${Math.round(s.quality)}, and every point behind adds churn. Hire an engineer or ship a feature.` };
   }
   if (s.round) {
     return { tone: 'info', title: 'Round in progress', text: `Investors are reading your numbers. Term sheets land in month ${s.round.closeMonth}. Growth between now and then sets your price.` };
