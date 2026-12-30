@@ -13,6 +13,10 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
+    "@fontsource/inter": "^6.0.1",
+    "@fontsource/jetbrains-mono": "^6.0.1",
+    "@fontsource/pixelify-sans": "^6.0.0",
+    "@fontsource/silkscreen": "^6.0.0",
     "@upstash/ratelimit": "^2.2.4",
     "@upstash/redis": "^1.41.1",
     "react": "^19.3.1",

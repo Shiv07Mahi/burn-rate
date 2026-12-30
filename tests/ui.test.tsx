@@ -13,6 +13,7 @@ beforeAll(() => {
 describe('UI smoke test', () => {
   it('plays a practice game from the home screen to the end screen', async () => {
     render(<App />);
+    localStorage.setItem('burnrate:briefed', '1');
     fireEvent.click(screen.getByTestId('play-practice'));
     await screen.findByTestId('end-month', {}, { timeout: 10_000 });
     for (let guard = 0; guard < 400; guard++) {
@@ -36,7 +37,7 @@ describe('UI smoke test', () => {
       });
     }
     await screen.findByTestId('end-screen');
-    expect(screen.getByTestId('outcome').textContent).toMatch(/Out of cash|Acquired|Zombie|Survived/);
+    expect(screen.getByTestId('outcome').textContent).toMatch(/Out of cash|Acquired|Zombie|You made it/);
     expect(screen.getByTestId('share-text').textContent).toContain('Burn Rate');
   }, 60_000);
 });

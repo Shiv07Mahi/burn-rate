@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test';
 // Plays one full practice game in a real browser.
 test('a practice game runs from home to the end screen', async ({ page }) => {
   await page.goto('/');
+  await page.evaluate(() => localStorage.setItem('burnrate:briefed', '1'));
   await page.getByTestId('play-practice').click();
   for (let i = 0; i < 400; i++) {
     if (await page.getByTestId('end-screen').isVisible().catch(() => false)) break;
@@ -21,11 +22,12 @@ test('a practice game runs from home to the end screen', async ({ page }) => {
     }
   }
   await expect(page.getByTestId('end-screen')).toBeVisible();
-  await expect(page.getByTestId('outcome')).toHaveText(/Out of cash|Acquired|Zombie|Survived/);
+  await expect(page.getByTestId('outcome')).toHaveText(/Out of cash|Acquired|Zombie|You made it/);
 });
 
 test('runway is the biggest number and keys pick moves', async ({ page }) => {
   await page.goto('/');
+  await page.evaluate(() => localStorage.setItem('burnrate:briefed', '1'));
   await page.getByTestId('play-practice').click();
   await expect(page.getByTestId('runway')).toBeVisible();
   await page.keyboard.press('1');

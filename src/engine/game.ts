@@ -8,7 +8,7 @@ import { MOVES, MOVE_IDS } from './moves';
 import { pickWeighted, rng } from './rng';
 import { finalize } from './score';
 import type { Decision, GameState, MoveId, Turn } from './state';
-import { clone, usd } from './util';
+import { bumpMorale, clone, usd } from './util';
 
 const P = PARAMS;
 
@@ -77,10 +77,12 @@ export function resolve(prev: GameState, d: Decision, turn: Turn = beginTurn(pre
       s.raisedThisMonth += sh.raise;
       s.roundsRaised += 1;
       s.stagesRaised.push(P.fundraise.stages[sh.stage].name);
+      bumpMorale(s, P.morale.raise);
       s.log.push(`Raised ${usd(sh.raise)} at ${usd(sh.pre)} pre-money from ${sh.investor}`);
     } else if (n === 0) {
       s.failedRaises += 1;
       s.cooldownUntil = t + P.fundraise.cooldownMonths;
+      bumpMorale(s, P.morale.failedRaise);
       s.log.push('The round failed. Investors will remember.');
     } else {
       s.cooldownUntil = t + P.fundraise.cooldownMonths;
@@ -108,7 +110,14 @@ export function resolve(prev: GameState, d: Decision, turn: Turn = beginTurn(pre
     s.log.push('Fined $40k for missing the compliance rule');
   }
 
-  // 4. The player's moves.
+  // 4. Someone quits when morale is very low.
+  if (s.morale < P.morale.quitThreshold && s.hires.length > 0 && rng(s.seed, 'morale', t)() < P.morale.quitChance) {
+    const h = s.hires.pop()!;
+    if (h.role === 'marketer') s.cacBase = s.cacBase / P.moves.marketerCacMult;
+    s.log.push(`${h.role === 'rep' ? 'A sales rep' : h.role === 'engineer' ? 'An engineer' : 'A marketer'} quit. Morale was too low.`);
+  }
+
+  // 5. The player's moves.
   for (const m of d.moves) {
     if (MOVES[m].eligible(s)) MOVES[m].apply(s);
     else s.log.push(`${MOVES[m].name} was no longer possible`);

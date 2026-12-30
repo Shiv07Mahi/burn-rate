@@ -2,7 +2,7 @@ import { PARAMS } from './params';
 import { issueWarrant } from './captable';
 import { headcount, mrrOf } from './economics';
 import type { GameState, MoveId, Role } from './state';
-import { addEffect, product, usd } from './util';
+import { addEffect, bumpMorale, product, usd } from './util';
 
 const M = PARAMS.moves;
 const C = PARAMS.costs;
@@ -21,6 +21,7 @@ function hire(s: GameState, role: Role, salary: number, fee: number) {
   const d = product(s, 'hireDiscount', s.month);
   s.hires.push({ role, hiredMonth: s.month, salary: Math.round(salary * d) });
   s.oneOffs += Math.round(fee * d);
+  bumpMorale(s, PARAMS.morale.hire);
   s.log.push(`Hired ${role === 'rep' ? 'a sales rep' : role === 'engineer' ? 'an engineer' : 'a marketer'}: ${usd(fee * d)} fee, ${usd(salary * d)} per month`);
 }
 
@@ -128,6 +129,7 @@ export const MOVES: Record<MoveId, MoveDef> = {
     apply: (s) => {
       s.oneOffs += M.featureCost;
       s.scheduled.push({ month: s.month + M.featureDelay, kind: 'quality', value: M.featureQuality, source: 'Big feature' });
+      bumpMorale(s, PARAMS.morale.shipFeature);
       s.log.push('Contractor hired for a big feature: $20k');
     },
   },
@@ -174,7 +176,7 @@ export const MOVES: Record<MoveId, MoveDef> = {
     id: 'cut_salaries',
     name: 'Cut founder salaries',
     cost: 'Saves $10k per month',
-    effect: 'Quality -1 extra per month from burnout. Co-founder conflict becomes possible',
+    effect: 'Team morale drops every month. Co-founder conflict becomes possible',
     lesson: 'Runway versus team',
     eligible: (s) => !s.foundersCut,
     apply: (s) => {
@@ -186,13 +188,14 @@ export const MOVES: Record<MoveId, MoveDef> = {
     id: 'layoff',
     name: 'Lay off one person',
     cost: '1 month severance',
-    effect: 'Removes the most recent hire, with their cost and output',
+    effect: 'Removes the most recent hire, with their cost and output. Morale -12',
     lesson: 'Layoffs cost before they save',
     eligible: (s) => s.hires.length > 0,
     apply: (s) => {
       const h = lastHire(s);
       s.hires.pop();
       s.oneOffs += h.salary;
+      bumpMorale(s, PARAMS.morale.layoff);
       if (h.role === 'marketer') s.cacBase = s.cacBase / M.marketerCacMult;
       s.log.push(`Laid off ${h.role === 'rep' ? 'a sales rep' : h.role === 'engineer' ? 'an engineer' : 'a marketer'}: ${usd(h.salary)} severance`);
     },

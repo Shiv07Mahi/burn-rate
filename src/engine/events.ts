@@ -3,7 +3,7 @@
 import { PARAMS } from './params';
 import { headcount, mrrOf } from './economics';
 import type { Choice, GameState } from './state';
-import { addEffect, usd } from './util';
+import { addEffect, bumpMorale, usd } from './util';
 
 export interface EventChoice {
   label: string;
@@ -39,7 +39,7 @@ export const EVENTS: EventDef[] = [
     weight: 3,
     eligible: (s) => headcount(s, 'engineer') >= 1,
     A: { label: 'Counter-offer: +$3k per month on that salary', apply: (s) => { const h = s.hires.find((x) => x.role === 'engineer'); if (h) h.salary += 3_000; s.log.push('Matched the offer: +$3k per month'); } },
-    B: { label: 'Let them go: lose the engineer, quality -5', apply: (s) => { removeOne(s, 'engineer'); s.quality = Math.max(0, s.quality - 5); s.log.push('Lost an engineer. Quality -5'); } },
+    B: { label: 'Let them go: lose the engineer, quality -5', apply: (s) => { removeOne(s, 'engineer'); s.quality = Math.max(0, s.quality - 5); bumpMorale(s, -5); s.log.push('Lost an engineer. Quality -5'); } },
   },
   {
     id: 'rival_copies',
@@ -56,7 +56,7 @@ export const EVENTS: EventDef[] = [
     text: 'A post about your product took off. Signups are pouring in and the servers are struggling.',
     weight: 2,
     eligible: () => true,
-    A: { label: 'Pay $8k to scale servers: +15% customers', apply: (s) => { cost(s, 8_000, 'Scaled servers'); s.customers *= 1.15; } },
+    A: { label: 'Pay $8k to scale servers: +15% customers', apply: (s) => { cost(s, 8_000, 'Scaled servers'); s.customers *= 1.15; bumpMorale(s, 5); } },
     B: { label: 'Ride it out: +15% customers, quality -5, churn +2 points for 2 months', apply: (s) => { s.customers *= 1.15; s.quality = Math.max(0, s.quality - 5); addEffect(s, 'churnAdd', 0.02, s.month, 2, 'Outage after viral week'); s.log.push('Rode out the traffic. Quality -5'); } },
   },
   {
@@ -126,8 +126,8 @@ export const EVENTS: EventDef[] = [
     text: 'No salary for months. They want it back, or they want out.',
     weight: 3,
     eligible: (s) => s.foundersCut && s.founders >= 2,
-    A: { label: 'Restore salaries', apply: (s) => { s.foundersCut = false; s.log.push('Founder salaries restored'); } },
-    B: { label: 'Buy them out: $30k, quality -8, one founder salary gone for good', apply: (s) => { cost(s, 30_000, 'Co-founder buyout'); s.founders = 1; s.foundersCut = false; s.quality = Math.max(0, s.quality - 8); } },
+    A: { label: 'Restore salaries', apply: (s) => { s.foundersCut = false; bumpMorale(s, 6); s.log.push('Founder salaries restored'); } },
+    B: { label: 'Buy them out: $30k, quality -8, one founder salary gone for good', apply: (s) => { cost(s, 30_000, 'Co-founder buyout'); s.founders = 1; s.foundersCut = false; s.quality = Math.max(0, s.quality - 8); bumpMorale(s, -10); } },
   },
   {
     id: 'security_incident',
@@ -154,7 +154,7 @@ export const EVENTS: EventDef[] = [
     weight: 2,
     eligible: (s) => headcount(s, 'engineer') >= 2,
     A: { label: 'Match: +$4k per month', apply: (s) => { const h = [...s.hires].reverse().find((x) => x.role === 'engineer'); if (h) h.salary += 4_000; s.log.push('Matched big tech: +$4k per month'); } },
-    B: { label: 'Lose them', apply: (s) => { removeOne(s, 'engineer'); s.log.push('Lost an engineer to big tech'); } },
+    B: { label: 'Lose them', apply: (s) => { removeOne(s, 'engineer'); bumpMorale(s, -4); s.log.push('Lost an engineer to big tech'); } },
   },
   {
     id: 'hiring_cools',

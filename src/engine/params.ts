@@ -52,8 +52,10 @@ export const PARAMS = {
   quality: {
     perEngineer: 2,
     decay: 1,
-    /** Extra quality lost each month while founders work unpaid. */
-    burnout: 1,
+    /** The market's bar for quality rises every month. Falling behind it adds churn. */
+    marketBarStart: 35,
+    marketBarPerMonth: 1,
+    marketGapChurn: 0.02, // churn x (1 + 0.02 per point below the bar)
     multMin: 0.7,
     multSpan: 0.6,
   },
@@ -113,6 +115,23 @@ export const PARAMS = {
     debtMinMrr: 20_000,
     pitchNewMult: 0.9,
     pitchMonths: 2,
+  },
+
+  /** Team morale, 0 to 100. Low morale costs quality and makes people quit. */
+  morale: {
+    start: 70,
+    rest: 60, // morale drifts back toward this
+    drift: 0.15,
+    unpaidFounders: -6, // per month while founder salaries are cut
+    hire: 2,
+    layoff: -12,
+    raise: 12,
+    failedRaise: -8,
+    shipFeature: 3,
+    lowThreshold: 40, // below: quality -1 extra per month
+    quitThreshold: 25, // below: chance each month that someone quits
+    quitChance: 0.3,
+    highThreshold: 80, // above: quality +1 per month
   },
 
   events: {

@@ -18,9 +18,12 @@ export function grossMarginNow(s: GameState, month: number) {
   return clamp(s.grossMargin + sum(s, 'gmAdd', month), 0, 1);
 }
 
+export const marketBar = (month: number) => P.quality.marketBarStart + P.quality.marketBarPerMonth * month;
+
 export function churnRate(s: GameState, month: number): number {
   const e = interp(P.elasticity, s.arpu / s.arpuRef);
-  const base = s.baseChurn * (1.5 - s.quality / 100) * e * s.churnPermMult * product(s, 'churnMult', month) * product(s, 'cs', month);
+  const gap = Math.max(0, marketBar(month) - s.quality);
+  const base = s.baseChurn * (1.5 - s.quality / 100) * e * s.churnPermMult * product(s, 'churnMult', month) * product(s, 'cs', month) * (1 + P.quality.marketGapChurn * gap);
   return clamp(base + sum(s, 'churnAdd', month), 0, 1);
 }
 
@@ -100,8 +103,8 @@ export function monthMath(s: GameState, eps: number): MonthMath {
   const engOut = Math.max(0, ramped(s, 'engineer', t) - sum(s, 'pilot', t));
   let qBump = 0;
   for (const x of s.scheduled) if (x.month === t && x.kind === 'quality') qBump += x.value;
-  const burnout = s.foundersCut ? P.quality.burnout : 0;
-  const qualityNext = clamp(s.quality + P.quality.perEngineer * engOut - P.quality.decay - burnout + qBump, 0, 100);
+  const moraleQ = s.morale < P.morale.lowThreshold ? -1 : s.morale > P.morale.highThreshold ? 1 : 0;
+  const qualityNext = clamp(s.quality + P.quality.perEngineer * engOut - P.quality.decay + moraleQ + qBump, 0, 100);
 
   const cashEnd = s.cash - netBurn - interest - principal - prepaidWithheld + scheduledCash + prepaidUpfront + s.raisedThisMonth;
   const runwayBurn = netBurn + interest + principal + prepaidWithheld;
@@ -132,6 +135,10 @@ export function applyMonth(s: GameState, eps: number): MonthRecord {
     s.debt.balance = cents(Math.max(0, s.debt.balance - m.debtPrincipal));
   }
   s.peakMrr = Math.max(s.peakMrr, m.mrr);
+  // Morale drifts back toward its resting level; unpaid founders drag it down.
+  let morale = s.morale + (P.morale.rest - s.morale) * P.morale.drift;
+  if (s.foundersCut) morale += P.morale.unpaidFounders;
+  s.morale = Math.round(clamp(morale, 0, 100));
 
   const paidAndSales = m.newPaid + m.newSales;
   const salesPay = s.hires.filter((h) => h.role === 'rep' || h.role === 'marketer').reduce((a, h) => a + h.salary, 0);
@@ -149,6 +156,7 @@ export function applyMonth(s: GameState, eps: number): MonthRecord {
     churned: m.churned,
     churnRate: m.churn,
     quality: s.quality,
+    morale: s.morale,
     cacPaid: m.cacEff,
     cacBlended,
     ltv,

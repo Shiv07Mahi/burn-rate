@@ -47,6 +47,10 @@ export function addEffect(s: GameState, kind: EffectKind, value: number, from: n
   s.effects.push({ kind, value, from, until: from + months - 1, source });
 }
 
+export function bumpMorale(s: GameState, delta: number) {
+  s.morale = Math.round(clamp(s.morale + delta, 0, 100));
+}
+
 export function clone<T>(x: T): T {
   return structuredClone(x);
 }

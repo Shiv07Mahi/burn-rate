@@ -1,7 +1,7 @@
 import type { Waterfall } from '../../engine';
 import { usd } from '../format';
 
-const COLORS: Record<string, string> = { debt: '#f87171', investor: '#60a5fa', founder: '#4ade80', angel: '#a78bfa', pool: '#facc15', lender: '#fb923c' };
+const COLORS: Record<string, string> = { debt: '#ff4d5e', investor: '#7df9ff', founder: '#5cf28a', angel: '#a78bfa', pool: '#ffd23f', lender: '#fb923c' };
 
 export function WaterfallBar({ w }: { w: Waterfall }) {
   const parts: Array<{ key: string; label: string; value: number; color: string }> = [];
@@ -17,7 +17,7 @@ export function WaterfallBar({ w }: { w: Waterfall }) {
   const total = Math.max(1, w.exitValue);
   return (
     <div>
-      <div className="flex h-6 w-full overflow-hidden rounded" role="img" aria-label={`Exit waterfall of ${usd(w.exitValue)}`}>
+      <div className="flex h-6 w-full overflow-hidden" role="img" aria-label={`Exit waterfall of ${usd(w.exitValue)}`}>
         {parts.map((p) => (
           <div key={p.key} style={{ width: `${(p.value / total) * 100}%`, background: p.color }} title={`${p.label}: ${usd(p.value)}`} />
         ))}
@@ -25,7 +25,7 @@ export function WaterfallBar({ w }: { w: Waterfall }) {
       <ul className="mt-3 grid gap-1 text-sm sm:grid-cols-2">
         {parts.map((p) => (
           <li key={p.key} className="flex items-center justify-between gap-3">
-            <span className="flex items-center gap-2"><span className="inline-block h-3 w-3 rounded-sm" style={{ background: p.color }} />{p.label}</span>
+            <span className="flex items-center gap-2"><span className="inline-block h-3 w-3 " style={{ background: p.color }} />{p.label}</span>
             <span className="num">{usd(p.value)}</span>
           </li>
         ))}

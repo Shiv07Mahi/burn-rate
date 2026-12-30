@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { fetchLeaderboard, type LeaderboardResponse } from '../api';
-import { Button, Panel } from '../components/Panel';
+import { Button, Eyebrow, Frame as Panel } from '../components/ui';
+import { SpriteIcon } from '../pixel/scenes';
+import { TROPHY } from '../pixel/sprites';
 import { usd } from '../format';
 import { deviceId, todayUtc, yesterdayUtc } from '../storage';
 
@@ -25,10 +27,18 @@ export function LeaderboardScreen({ onHome }: { onHome: () => void }) {
   }, [date]);
 
   return (
-    <Panel title={`Leaderboard · ${date}`} right={
+    <div className="grid gap-5">
+    <div className="flex items-center gap-4">
+      <SpriteIcon sprite={TROPHY} scale={5} />
+      <div>
+        <Eyebrow>Same company, same luck, one run each</Eyebrow>
+        <h1 className="display text-4xl">Leaderboard</h1>
+      </div>
+    </div>
+    <Panel title={`Board · ${date}`} right={
       <div className="flex gap-1 text-sm" role="group" aria-label="Day">
         {(['today', 'yesterday'] as const).map((d) => (
-          <button key={d} onClick={() => setDay(d)} aria-pressed={day === d} className={`rounded px-2 py-1 ${day === d ? 'bg-panel2 text-accent' : 'text-dim'}`}>
+          <button key={d} onClick={() => setDay(d)} aria-pressed={day === d} className={`pix px-2 py-1 text-[11px] uppercase ${day === d ? 'bg-panel2 text-accent' : 'text-dim'}`}>
             {d === 'today' ? 'Today' : 'Yesterday'}
           </button>
         ))}
@@ -74,5 +84,7 @@ export function LeaderboardScreen({ onHome }: { onHome: () => void }) {
       )}
       <Button kind="ghost" onClick={onHome} className="mt-4">Back home</Button>
     </Panel>
+    <p className="text-sm text-dim">Anyone alive at the end ranks above anyone who died. The living rank by founder payout. The dead rank by how long they lasted, then by peak MRR. Every score is recomputed on the server from the full list of moves.</p>
+    </div>
   );
 }

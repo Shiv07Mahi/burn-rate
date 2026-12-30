@@ -1,27 +1,104 @@
 @import "tailwindcss";
+@import "@fontsource/pixelify-sans/500.css";
+@import "@fontsource/pixelify-sans/700.css";
+@import "@fontsource/silkscreen/400.css";
+@import "@fontsource/jetbrains-mono/400.css";
+@import "@fontsource/jetbrains-mono/700.css";
+@import "@fontsource/inter/400.css";
+@import "@fontsource/inter/600.css";
 
 @theme {
-  --color-ink: #0a0c0f;
-  --color-panel: #11151a;
-  --color-panel2: #171c22;
-  --color-line: #252d36;
-  --color-fg: #e6edf3;
-  --color-dim: #94a3b3;
-  --color-accent: #4ade80;
-  --color-warn: #facc15;
-  --color-danger: #f87171;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  --font-sans: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --color-ink: #0b0d1a;
+  --color-panel: #12152b;
+  --color-panel2: #1a1e3a;
+  --color-line: #2c3160;
+  --color-fg: #eeeaff;
+  --color-dim: #9aa0c8;
+  --color-accent: #5cf28a;
+  --color-fire: #ff7a29;
+  --color-warn: #ffd23f;
+  --color-danger: #ff4d5e;
+  --color-cyan: #7df9ff;
+  --color-violet: #a78bfa;
+  --font-display: "Pixelify Sans", ui-monospace, monospace;
+  --font-pixel: "Silkscreen", ui-monospace, monospace;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 
-html { color-scheme: dark; }
+html { color-scheme: dark; background: var(--color-ink); }
 body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
 .num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
-:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+.display { font-family: var(--font-display); letter-spacing: 0.01em; }
+.pix { font-family: var(--font-pixel); letter-spacing: 0.04em; }
+.pixelated { image-rendering: pixelated; image-rendering: crisp-edges; }
+:focus-visible { outline: 2px solid var(--color-cyan); outline-offset: 3px; }
+
+/* Stepped pixel frame: notched corners from four hard shadows. */
+.frame {
+  background: var(--color-panel);
+  box-shadow:
+    0 -3px 0 0 var(--color-line), 0 3px 0 0 var(--color-line),
+    -3px 0 0 0 var(--color-line), 3px 0 0 0 var(--color-line),
+    inset 0 3px 0 0 rgba(255, 255, 255, 0.03);
+}
+.frame-hot {
+  box-shadow:
+    0 -3px 0 0 var(--color-accent), 0 3px 0 0 var(--color-accent),
+    -3px 0 0 0 var(--color-accent), 3px 0 0 0 var(--color-accent);
+}
+.frame-fire {
+  box-shadow:
+    0 -3px 0 0 var(--color-fire), 0 3px 0 0 var(--color-fire),
+    -3px 0 0 0 var(--color-fire), 3px 0 0 0 var(--color-fire);
+}
+
+/* Chunky press buttons */
+.btn {
+  font-family: var(--font-pixel);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-size: 13px;
+  padding: 12px 18px;
+  position: relative;
+  transition: transform 60ms steps(1), filter 120ms;
+  user-select: none;
+}
+.btn-primary { background: var(--color-accent); color: var(--color-ink); box-shadow: 0 4px 0 0 #23a457, 0 -3px 0 0 var(--color-accent), -3px 0 0 0 var(--color-accent), 3px 0 0 0 var(--color-accent), 0 7px 0 0 #0b0d1a; }
+.btn-primary:hover { filter: brightness(1.08); }
+.btn-primary:active { transform: translateY(3px); box-shadow: 0 1px 0 0 #23a457, -3px 0 0 0 var(--color-accent), 3px 0 0 0 var(--color-accent); }
+.btn-ghost { background: var(--color-panel2); color: var(--color-fg); box-shadow: 0 4px 0 0 #0f1226, 0 -3px 0 0 var(--color-line), -3px 0 0 0 var(--color-line), 3px 0 0 0 var(--color-line); }
+.btn-ghost:hover { background: #222750; }
+.btn-ghost:active { transform: translateY(3px); box-shadow: 0 1px 0 0 #0f1226, -3px 0 0 0 var(--color-line), 3px 0 0 0 var(--color-line); }
+.btn-fire { background: var(--color-fire); color: var(--color-ink); box-shadow: 0 4px 0 0 #c24e12, 0 -3px 0 0 var(--color-fire), -3px 0 0 0 var(--color-fire), 3px 0 0 0 var(--color-fire); }
+.btn-fire:active { transform: translateY(3px); box-shadow: 0 1px 0 0 #c24e12, -3px 0 0 0 var(--color-fire), 3px 0 0 0 var(--color-fire); }
+.btn:disabled { filter: grayscale(1) brightness(0.6); cursor: not-allowed; transform: none; }
+
+/* CRT scanlines over the hero */
+.scanlines::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: repeating-linear-gradient(to bottom, rgba(0, 0, 0, 0.18) 0 1px, transparent 1px 3px);
+  mix-blend-mode: multiply;
+}
+
 .tip { position: relative; }
 .tip > .tip-body {
-  display: none; position: absolute; z-index: 30; left: 0; top: calc(100% + 6px); width: max-content; max-width: 18rem;
-  background: var(--color-panel2); border: 1px solid var(--color-line); border-radius: 6px; padding: 8px 10px;
-  font-size: 12px; line-height: 1.4; color: var(--color-fg); white-space: pre-line; font-family: var(--font-mono);
+  display: none; position: absolute; z-index: 30; left: 0; top: calc(100% + 8px); width: max-content; max-width: 20rem;
+  background: #0f1226; border: 2px solid var(--color-line); padding: 10px 12px;
+  font-size: 12px; line-height: 1.5; color: var(--color-fg); white-space: pre-line; font-family: var(--font-sans);
 }
+.tip > .tip-body .formula { display: block; margin-top: 6px; color: var(--color-dim); font-family: var(--font-mono); font-size: 11px; }
 .tip:hover > .tip-body, .tip:focus-within > .tip-body { display: block; }
+
+@keyframes shake { 0%,100% { transform: translate(0,0) } 20% { transform: translate(-4px,2px) } 40% { transform: translate(4px,-2px) } 60% { transform: translate(-3px,-1px) } 80% { transform: translate(3px,1px) } }
+.shake { animation: shake 360ms steps(6) 1; }
+@keyframes rise { from { transform: translateY(8px); opacity: 0 } to { transform: none; opacity: 1 } }
+.rise { animation: rise 280ms steps(5) both; }
+@keyframes blink { 50% { opacity: 0 } }
+.blink { animation: blink 1s steps(1) infinite; }
+@keyframes spark { 0%,100% { transform: scale(1) } 50% { transform: scale(1.4) } }
+.spark { animation: spark 300ms steps(2) infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .shake, .rise, .blink, .spark { animation: none; }
+}

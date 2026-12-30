@@ -16,14 +16,14 @@ export function CashChart({ history, height = 200 }: { history: MonthRecord[]; h
     <div style={{ height }} className="hidden sm:block" aria-label="Line chart of cash and MRR by month" role="img">
       <ResponsiveContainer width="100%" height="100%">
         <LineChart data={data} margin={{ top: 5, right: 8, bottom: 0, left: 0 }}>
-          <CartesianGrid stroke="#252d36" strokeDasharray="3 3" />
-          <XAxis dataKey="month" stroke="#94a3b3" fontSize={11} tickLine={false} />
-          <YAxis yAxisId="cash" stroke="#94a3b3" fontSize={11} tickFormatter={(v: number) => usd(v)} width={56} />
-          <YAxis yAxisId="mrr" orientation="right" stroke="#94a3b3" fontSize={11} tickFormatter={(v: number) => usd(v)} width={52} />
-          <Tooltip contentStyle={{ background: '#171c22', border: '1px solid #252d36', fontSize: 12 }} formatter={(v) => usd(Number(v))} labelFormatter={(m) => `Month ${m}`} />
+          <CartesianGrid stroke="#2c3160" strokeDasharray="3 3" />
+          <XAxis dataKey="month" stroke="#9aa0c8" fontSize={11} tickLine={false} />
+          <YAxis yAxisId="cash" stroke="#9aa0c8" fontSize={11} tickFormatter={(v: number) => usd(v)} width={56} />
+          <YAxis yAxisId="mrr" orientation="right" stroke="#9aa0c8" fontSize={11} tickFormatter={(v: number) => usd(v)} width={52} />
+          <Tooltip contentStyle={{ background: '#12152b', border: '1px solid #2c3160', fontSize: 12 }} formatter={(v) => usd(Number(v))} labelFormatter={(m) => `Month ${m}`} />
           <Legend wrapperStyle={{ fontSize: 12 }} />
-          <Line yAxisId="cash" type="monotone" dataKey="cash" name="Cash" stroke="#e6edf3" dot={false} strokeWidth={2} isAnimationActive={false} />
-          <Line yAxisId="mrr" type="monotone" dataKey="mrr" name="MRR" stroke="#4ade80" dot={false} strokeWidth={2} isAnimationActive={false} />
+          <Line yAxisId="cash" type="monotone" dataKey="cash" name="Cash" stroke="#eeeaff" dot={false} strokeWidth={2} isAnimationActive={false} />
+          <Line yAxisId="mrr" type="monotone" dataKey="mrr" name="MRR" stroke="#5cf28a" dot={false} strokeWidth={2} isAnimationActive={false} />
         </LineChart>
       </ResponsiveContainer>
     </div>

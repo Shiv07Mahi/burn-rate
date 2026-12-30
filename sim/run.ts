@@ -99,3 +99,19 @@ for (const bot of bots) {
 mkdirSync('sim/out', { recursive: true });
 writeFileSync('sim/out/report.json', JSON.stringify({ games, from: startDate, generatedInMs: Date.now() - started, report }, null, 2));
 console.log('Wrote sim/out/report.json');
+
+// The landing page shows the headline stat, so keep it in the repo, but only
+// from a full run.
+const rnd = report.find((r) => r.bot === 'random');
+if (rnd && games >= 10_000 && botArg === 'all') {
+  const stats = {
+    games,
+    from: startDate,
+    randomReachedMonth36: Math.round(rnd.reachedMonth36 * 1000) / 10,
+    randomSoldEarly: Math.round(rnd.outcomes.acquired * 1000) / 10,
+    randomMedianDeathMonth: rnd.medianDeathMonth,
+    balancedAlive: Math.round((report.find((r) => r.bot === 'balanced')?.survivalRate ?? 0) * 1000) / 10,
+  };
+  writeFileSync('src/sim-stats.json', JSON.stringify(stats, null, 2) + '\n');
+  console.log('Wrote src/sim-stats.json');
+}

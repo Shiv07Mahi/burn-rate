@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { EVENTS, MOVES, MOVE_IDS, PARAMS } from '../../engine';
-import { Panel } from '../components/Panel';
+import { Frame as Panel } from '../components/ui';
 import { usd } from '../format';
 
 const REPO = (import.meta.env.VITE_REPO_URL as string | undefined) ?? 'https://github.com/Shiv07Mahi/burn-rate';
@@ -8,7 +8,7 @@ const REPO = (import.meta.env.VITE_REPO_URL as string | undefined) ?? 'https://g
 const P = PARAMS;
 
 function F({ children }: { children: ReactNode }) {
-  return <pre className="num my-2 overflow-x-auto rounded border border-line bg-ink p-3 text-[13px] leading-relaxed">{children}</pre>;
+  return <pre className="num my-2 overflow-x-auto bg-ink p-3 text-[13px] leading-relaxed">{children}</pre>;
 }
 
 export function HowScreen() {
@@ -16,7 +16,7 @@ export function HowScreen() {
   return (
     <div className="grid gap-4">
       <Panel>
-        <h1 className="text-2xl font-semibold">How the engine works</h1>
+        <h1 className="display text-4xl">How the engine works</h1>
         <p className="mt-2 max-w-prose text-dim">
           One month is one step of a pure function: <code className="num">resolve(state, decision) → state</code>. The same TypeScript engine runs in your browser,
           in the leaderboard API that checks your score, and in the simulation harness. Every number below is live from{' '}

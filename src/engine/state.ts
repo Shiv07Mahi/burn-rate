@@ -107,6 +107,7 @@ export interface MonthRecord {
   churned: number;
   churnRate: number;
   quality: number;
+  morale: number;
   cacPaid: number;
   cacBlended: number;
   ltv: number;
@@ -140,6 +141,7 @@ export interface GameState {
   grossMargin: number;
   baseChurn: number;
   quality: number;
+  morale: number;
 
   founders: number;
   founderSalary: number;

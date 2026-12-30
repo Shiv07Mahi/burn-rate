@@ -14,3 +14,5 @@ export * from './replay';
 export * from './preview';
 export * from './share';
 export * from './util';
+export * from './advisor';
+export * from './achievements';

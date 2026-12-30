@@ -47,6 +47,7 @@ export function baseState(seed: string): GameState {
     grossMargin: st.grossMargin,
     baseChurn: st.baseChurn,
     quality: st.quality,
+    morale: PARAMS.morale.start,
     founders: st.founders,
     founderSalary: st.founderSalary,
     foundersCut: false,
