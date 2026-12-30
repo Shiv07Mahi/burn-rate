@@ -50,10 +50,10 @@ export function HomeScreen({ onStart, run, onResume, onGo, challenge, onChalleng
         <div className="relative mx-auto grid min-h-[560px] max-w-6xl items-center gap-8 px-4 py-14 lg:grid-cols-[1.25fr_1fr]">
           <div className="max-w-xl">
             <Eyebrow>A startup survival game · daily seed</Eyebrow>
-            <h1 className="display mt-3 text-5xl leading-[0.95] sm:text-7xl" style={{ textShadow: '4px 4px 0 #0b0d1a' }}>
+            <h1 className="hero-title display mt-3 text-5xl leading-[0.95] sm:text-7xl">
               Run a startup.<br /><span className="text-fire">Don't run out<br />of money.</span>
             </h1>
-            <p className="mt-5 max-w-md text-base text-fg/90 sm:text-lg" style={{ textShadow: '2px 2px 0 #0b0d1a' }}>
+            <p className="hero-sub mt-5 max-w-md text-base text-fg/90 sm:text-lg">
               36 months. Two moves a month. Real cash flow, real cap tables, real dilution. Everyone gets the same company today.
             </p>
             {resumable && (

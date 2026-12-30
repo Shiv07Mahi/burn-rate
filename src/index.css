@@ -301,3 +301,9 @@ html[data-theme="blueprint"] header.sticky { background: rgba(11, 61, 145, 0.92)
   .reveal, .month-card > div, .pop-in, html[data-theme="terminal"] h1.display::after { animation: none; }
   .month-card { display: none; }
 }
+
+/* Hero text: a hard pixel shadow on dark themes, none on the paper theme */
+.hero-title { text-shadow: 4px 4px 0 #0b0d1a; }
+.hero-sub { text-shadow: 2px 2px 0 #0b0d1a; }
+html[data-theme="ledger"] .hero-title, html[data-theme="ledger"] .hero-sub { text-shadow: none; }
+html[data-theme="ledger"] .hero-sub { color: var(--color-fg); font-weight: 500; }
