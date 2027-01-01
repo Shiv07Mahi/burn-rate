@@ -27,6 +27,13 @@
       "randomSoldEarly": 0.2,
       "randomMedianDeathMonth": 9,
       "balancedAlive": 27.5
+    },
+    "brutal": {
+      "randomAlive": 0.1,
+      "randomReachedMonth36": 0,
+      "randomSoldEarly": 0.1,
+      "randomMedianDeathMonth": 8,
+      "balancedAlive": 15.7
     }
   }
 }

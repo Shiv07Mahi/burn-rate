@@ -144,9 +144,62 @@ Latest run, 10,000 seeds per bot per mode (`burnrate-2027-01-01` onwards, each w
 | Balanced | 27.5% | 0.5% | 0.0% | 26.2% | 0.8% | 0.0% | 17 | $0k | $1.9M |
 | Greedy lookahead | 37.2% | 1.6% | 0.4% | 35.3% | 0.3% | 0.1% | 21 | $0k | $2.5M |
 
+**Nightmare (Down round)**
+
+| Bot | Alive | Reached month 36 | IPO | Sold | Fired | Zombie | Median death month | Median payout | 90th pct payout |
+|---|---|---|---|---|---|---|---|---|---|
+| Random | 0.1% | 0.0% | 0.0% | 0.1% | 0.0% | 0.0% | 8 | $0k | $0k |
+| Do nothing | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | 12 | $0k | $0k |
+| Growth at all costs | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | 6 | $0k | $0k |
+| Frugal | 8.1% | 8.1% | 0.0% | 0.0% | 0.0% | 6.5% | 23 | $0k | $0k |
+| Balanced | 15.7% | 0.1% | 0.0% | 15.1% | 0.5% | 0.0% | 15 | $0k | $1.2M |
+| Greedy lookahead | 25.5% | 0.5% | 0.1% | 24.9% | 0.1% | 0.0% | 19 | $0k | $1.7M |
+
 The headline stat: **of 10,000 random founders on Medium, 14.7% avoided going broke.** The median one ran out of cash in month 11.
 
-On Medium the greedy lookahead bot survives 67.4% and the balanced bot 56.1%. Frugal play survives 52.4%, but 41.2% of games end as a zombie, with a median payout of $23k. On Easy, doing nothing survives 39.3% of games. On Hard the greedy bot survives 37.2%.
+On Medium the greedy lookahead bot survives 67.4% and the balanced bot 56.1%. Frugal play survives 52.4%, but 41.2% of games end as a zombie, with a median payout of $23k. On Easy, doing nothing survives 39.3% of games. On Hard the greedy bot survives 37.2%. On Nightmare it survives 25.5%, and the balanced bot 15.7%.
+
+### Campaign balance
+
+```bash
+npm run sim:levels -- --games 2000
+```
+
+Every level is played 2,000 times per bot on fresh companies (`level-<id>-sim0` onwards). The order follows these numbers: each level should be clearable by a careful player, and the third star should take real skill.
+
+| Level | Bot | Cleared | 2+ stars | 3 stars |
+|---|---|---|---|---|
+| 1. Garage days | Random | 85.6% | 80.8% | 65.5% |
+| 1. Garage days | Balanced | 100.0% | 99.0% | 83.5% |
+| 1. Garage days | Greedy lookahead | 100.0% | 100.0% | 96.8% |
+| 2. First hundred | Random | 53.8% | 40.3% | 28.4% |
+| 2. First hundred | Balanced | 51.9% | 16.9% | 4.2% |
+| 2. First hundred | Greedy lookahead | 82.5% | 58.5% | 36.3% |
+| 3. Price it right | Random | 19.1% | 17.5% | 12.0% |
+| 3. Price it right | Balanced | 64.3% | 39.3% | 16.7% |
+| 3. Price it right | Greedy lookahead | 84.4% | 68.1% | 45.1% |
+| 4. The whale leaves | Random | 3.5% | 3.5% | 3.5% |
+| 4. The whale leaves | Balanced | 32.5% | 26.4% | 19.2% |
+| 4. The whale leaves | Greedy lookahead | 94.3% | 83.4% | 59.0% |
+| 5. Raise the seed | Random | 30.1% | 19.9% | 9.8% |
+| 5. Raise the seed | Balanced | 54.6% | 17.2% | 12.8% |
+| 5. Raise the seed | Greedy lookahead | 74.8% | 19.4% | 14.5% |
+| 6. Copycat | Random | 26.9% | 25.0% | 3.5% |
+| 6. Copycat | Balanced | 69.0% | 59.6% | 9.4% |
+| 6. Copycat | Greedy lookahead | 88.6% | 81.8% | 11.0% |
+| 7. Funding winter | Random | 0.1% | 0.1% | 0.1% |
+| 7. Funding winter | Balanced | 51.0% | 24.8% | 5.8% |
+| 7. Funding winter | Greedy lookahead | 76.5% | 37.4% | 15.9% |
+| 8. Default alive | Random | 3.0% | 1.2% | 0.0% |
+| 8. Default alive | Balanced | 23.9% | 9.0% | 6.7% |
+| 8. Default alive | Greedy lookahead | 35.9% | 21.0% | 14.0% |
+| 9. The exit | Random | 8.5% | 4.2% | 1.8% |
+| 9. The exit | Balanced | 38.2% | 11.5% | 2.6% |
+| 9. The exit | Greedy lookahead | 64.6% | 40.2% | 22.1% |
+| 10. The crash | Random | 0.1% | 0.1% | 0.0% |
+| 10. The crash | Balanced | 37.1% | 7.9% | 0.9% |
+| 10. The crash | Greedy lookahead | 34.9% | 8.4% | 2.1% |
+
 
 ## Run it locally
 

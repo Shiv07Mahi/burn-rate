@@ -15,11 +15,11 @@ export function Frame({ title, children, className = '', right, hot }: { title?:
   );
 }
 
-export function Button({ children, onClick, kind = 'primary', disabled, className = '', type = 'button', testId, title }: {
-  children: ReactNode; onClick?: () => void; kind?: 'primary' | 'ghost' | 'fire'; disabled?: boolean; className?: string; type?: 'button' | 'submit'; testId?: string; title?: string;
+export function Button({ children, onClick, kind = 'primary', disabled, className = '', type = 'button', testId, title, autoFocus }: {
+  children: ReactNode; onClick?: () => void; kind?: 'primary' | 'ghost' | 'fire'; disabled?: boolean; className?: string; type?: 'button' | 'submit'; testId?: string; title?: string; autoFocus?: boolean;
 }) {
   return (
-    <button type={type} title={title} data-testid={testId} disabled={disabled} onClick={onClick} className={`btn btn-${kind} ${className}`}>
+    <button type={type} title={title} data-testid={testId} disabled={disabled} onClick={onClick} autoFocus={autoFocus} className={`btn btn-${kind} ${className}`}>
       {children}
     </button>
   );

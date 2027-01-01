@@ -212,7 +212,7 @@ export function App() {
             <NavLink onClick={() => go('engine')} active={route === 'engine'}>Engine</NavLink>
             <NavLink onClick={() => go('mechanics')} active={route === 'mechanics'} testId="nav-mechanics">Mechanics</NavLink>
             <NavLink onClick={() => setFeedbackOpen(true)} testId="nav-feedback">Feedback</NavLink>
-            <NavLink onClick={() => go('guide')} active={route === 'guide'} testId="nav-guide">Understand the game</NavLink>
+            <NavLink onClick={() => go('guide')} active={route === 'guide'} testId="nav-guide">Guide</NavLink>
             <NavLink onClick={() => go('about')} active={route === 'about'}>About</NavLink>
             <label className="sr-only" htmlFor="theme">Theme</label>
             <select id="theme" value={progress.theme} onChange={(e) => setTheme(e.target.value as Theme)} data-testid="theme-select" title="Theme"

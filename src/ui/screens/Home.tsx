@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { EVENTS, LEVELS, MAX_STARS, MODES, MOVE_IDS, SECTORS, TRAITS, dailyConfig, dailySeed, levelUnlocked, monthMath, mrrOf, newGame, runwayMonths, totalStars } from '../../engine';
+import { EVENTS, LEVELS, LEVEL_BY_ID, MAX_STARS, MODES, MOVE_IDS, SECTORS, TRAITS, dailyConfig, dailySeed, levelUnlocked, monthMath, mrrOf, newGame, runwayMonths, totalStars } from '../../engine';
 import stats from '../../sim-stats.json';
 import { useProgress } from '../progress';
 import type { ChallengeLink } from '../App';
@@ -58,7 +58,7 @@ export function HomeScreen({ onCampaign, onStart, run, onResume, onGo, challenge
             </p>
             {resumable && (
               <div className="mt-6">
-                <Button onClick={onResume} testId="resume">Resume · month {run!.decisions.length + 1}</Button>
+                <Button onClick={onResume} testId="resume">Resume{run!.config?.level && LEVEL_BY_ID[run!.config.level] ? ` level ${LEVEL_BY_ID[run!.config.level].n}` : ''} · month {run!.decisions.length + 1}</Button>
               </div>
             )}
             <div className="frame mt-6 bg-panel/90 p-4">

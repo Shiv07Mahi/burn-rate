@@ -171,6 +171,16 @@ const GOOD_EVENTS = new Set(['viral_week', 'press_feature', 'hot_market', 'acqui
 function EventModal({ turn, onChoose }: { turn: Turn; onChoose: (c: Choice | 'none') => void }) {
   const ev = turn.event!;
   const good = GOOD_EVENTS.has(ev.id);
+  // A and B on the keyboard pick a side, like 1 to 4 pick moves.
+  useEffect(() => {
+    if (!ev.choices) return;
+    const onKey = (e: KeyboardEvent) => {
+      const k = e.key.toUpperCase();
+      if (k === 'A' || k === 'B') onChoose(k);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [ev.choices, onChoose]);
   return (
     <Modal title={ev.title} label={`Event: ${ev.title}`} kicker={good ? 'Opportunity' : 'Breaking'} tone={good ? 'accent' : 'fire'}>
       <p className="text-dim">{ev.text}</p>
@@ -178,14 +188,14 @@ function EventModal({ turn, onChoose }: { turn: Turn; onChoose: (c: Choice | 'no
         {ev.choices ? (
           (['A', 'B'] as const).map((c) => (
             <button key={c} data-testid={`event-${c}`} onClick={() => onChoose(c)} className="frame flex items-start gap-3 p-3 text-left text-sm hover:bg-panel2">
-              <span className="display bg-panel2 px-2 text-lg text-accent">{c}</span>
+              <kbd className="display bg-panel2 px-2 text-lg text-accent">{c}</kbd>
               <span className="pt-0.5">{ev.choices![c]}</span>
             </button>
           ))
         ) : (
           <>
             <div className="frame p-3 text-sm">{EVENT_BY_ID[ev.id].A.label}</div>
-            <Button onClick={() => onChoose('none')} testId="event-ok" className="mt-1 justify-self-start">Continue</Button>
+            <Button onClick={() => onChoose('none')} testId="event-ok" className="mt-1 justify-self-start" autoFocus>Continue</Button>
           </>
         )}
       </div>
@@ -600,7 +610,10 @@ function MonthReport({ report, onClose }: { report: Report; onClose: () => void 
           ))}
         </ul>
       </div>
-      <Button onClick={onClose} className="mt-5" testId="continue">{next.over ? 'See the result ▸' : 'Next month ▸'}</Button>
+      <div className="mt-5 flex flex-wrap items-center gap-3">
+        <Button onClick={onClose} testId="continue" autoFocus>{next.over ? 'See the result ▸' : 'Next month ▸'}</Button>
+        <span className="pix hidden text-[10px] uppercase text-line sm:inline">Enter to continue</span>
+      </div>
     </Modal>
   );
 }
