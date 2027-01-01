@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
-  CHALLENGES, DEFAULT_CONFIG, ERAS, EVENT_BY_ID, MODES, MOVES, PARAMS, SECTORS, TRAITS, TRAIT_LABEL, beginTurn, founderPayout, rivalName, voteChance, waterfall, burnMultiple, cacEffective, grossMarginNow, growthRatio, headcount, marketBar, mrrOf, ownership,
+  CHALLENGES, DEFAULT_CONFIG, ERAS, EVENT_BY_ID, LEVEL_BY_ID, MODES, MOVES, PARAMS, gameMonths, type LevelDef, SECTORS, TRAITS, TRAIT_LABEL, beginTurn, founderPayout, rivalName, voteChance, waterfall, burnMultiple, cacEffective, grossMarginNow, growthRatio, headcount, marketBar, mrrOf, ownership,
   playGame, previewMove, project, qualityMult, ramped, resolve, type Choice, type Decision, type GameState, type MoveId, type MovePreview, type Turn,
 } from '../../engine';
 import { CashChart } from '../components/Charts';
@@ -20,8 +20,9 @@ interface Report {
   previews: Array<{ id: MoveId; p: MovePreview }>;
 }
 
-export function PlayScreen({ run, onDecide, onQuit, onHistory, onPractice, onExpert }: {
+export function PlayScreen({ run, onDecide, onQuit, onHistory, onPractice, onExpert, onLevel, onCampaign }: {
   run: SavedRun; onDecide: (d: Decision) => void; onQuit: () => void; onHistory: () => void; onPractice: () => void; onExpert: () => void;
+  onLevel: (id: string) => void; onCampaign: () => void;
 }) {
   const played = useMemo(() => playGame(run.seed, run.decisions, run.config ?? DEFAULT_CONFIG), [run]);
   const s = played.final;
@@ -36,7 +37,7 @@ export function PlayScreen({ run, onDecide, onQuit, onHistory, onPractice, onExp
   }, [card]);
 
   if (s.over && !report) {
-    return <EndScreen run={run} played={played} onHistory={onHistory} onPractice={onPractice} onHome={onQuit} onExpert={onExpert} />;
+    return <EndScreen run={run} played={played} onHistory={onHistory} onPractice={onPractice} onHome={onQuit} onExpert={onExpert} onLevel={onLevel} onCampaign={onCampaign} />;
   }
 
   const commit = (d: Decision, turn: Turn) => {
@@ -138,8 +139,9 @@ function TurnView({ s, run, onCommit, onQuit, blocked, onHelp, onBriefing }: {
 }
 
 function monthTitle(s: GameState): string {
-  const left = PARAMS.months - s.month + 1;
-  if (s.month === PARAMS.months) return 'FINAL MONTH';
+  const total = gameMonths(s.config);
+  const left = total - s.month + 1;
+  if (s.month === total) return 'FINAL MONTH';
   if (s.board && s.board.deadline === s.month) return `MONTH ${s.month} · BOARD MEETING`;
   return left <= 3 ? `MONTH ${s.month} · ${left} TO GO` : `MONTH ${s.month}`;
 }
@@ -153,7 +155,7 @@ function ExitModal({ s, turn, onSell, onDecline }: { s: GameState; turn: Turn; o
       <dl className="num mt-4 grid grid-cols-2 gap-y-2 text-sm">
         <dt className="text-dim">Price</dt><dd className="text-right text-xl text-accent">{usd(x.value)}</dd>
         <dt className="text-dim">You take home</dt><dd className="text-right text-xl">{usd(take)}</dd>
-        <dt className="text-dim">Months left</dt><dd className="text-right">{PARAMS.months - s.month + 1}</dd>
+        <dt className="text-dim">Months left</dt><dd className="text-right">{gameMonths(s.config) - s.month + 1}</dd>
       </dl>
       <p className="mt-3 text-xs text-dim">Investors with a preference are paid first, so you take home less than your stake times the price. Saying no keeps the game going. Another buyer may come in 3 months, or may not.</p>
       <div className="mt-5 flex flex-wrap gap-3">
@@ -209,6 +211,8 @@ function Dashboard({ s, run, turn, picks, toggle, onEnd, onQuit, onHelp, onBrief
   const mrrT = useTween(mrr);
   const moraleTone = s.morale >= 70 ? 'accent' : s.morale >= 40 ? 'warn' : 'danger';
   const statuses = statusChips(s);
+  const total = gameMonths(s.config);
+  const level = s.config.level ? LEVEL_BY_ID[s.config.level] : undefined;
   // On phones, each new month starts back at the top, so the stats and cards are in view.
   useEffect(() => {
     if (s.month > 1 && window.innerWidth < 1024) window.scrollTo({ top: 0 });
@@ -220,7 +224,7 @@ function Dashboard({ s, run, turn, picks, toggle, onEnd, onQuit, onHelp, onBrief
         <div className="grid gap-5 lg:grid-cols-[1fr_1.3fr_1.4fr] lg:items-end">
           <div className="min-w-0">
             <div className="pix flex flex-wrap gap-x-2 text-[10px] uppercase text-dim">
-              <span>{run.mode === 'daily' ? 'Daily run' : 'Practice'}</span>
+              <span className={level ? 'text-warn' : ''}>{level ? `Level ${level.n} · ${level.name}` : run.mode === 'daily' ? 'Daily run' : run.mode === 'weekly' ? 'Weekly crisis' : run.mode === 'challenge' ? 'Challenge' : 'Practice'}</span>
               <span className="text-cyan">{MODES[s.config.mode].name} · {MODES[s.config.mode].title}</span>
               <span className={s.config.era === 'normal' ? '' : s.config.era === 'boom' ? 'text-accent' : 'text-fire'} title={ERAS[s.config.era].blurb}>{ERAS[s.config.era].name}</span>
               <span title={SECTORS[s.config.sector ?? 'saas'].blurb}>{SECTORS[s.config.sector ?? 'saas'].name}</span>
@@ -228,8 +232,8 @@ function Dashboard({ s, run, turn, picks, toggle, onEnd, onQuit, onHelp, onBrief
               {s.config.challenge && <span className="text-fire">{CHALLENGES.find((c) => c.id === s.config.challenge)?.name}</span>}
             </div>
             <div className="display truncate text-2xl">{s.company.name}</div>
-            <div className="num mb-2 text-sm text-dim" data-testid="month">Month {s.month} of {PARAMS.months}</div>
-            <MonthPips month={s.month} history={s.history} />
+            <div className="num mb-2 text-sm text-dim" data-testid="month">Month {s.month} of {total}</div>
+            <MonthPips month={s.month} total={total} history={s.history} />
           </div>
           <Fuse runway={withPicks.runway} tip={`Months of cash left at this month's burn, including the moves you picked.\nRunway = cash / monthly burn = ${usd(s.cash)} / ${usd(withPicks.runwayBurn)}`} />
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
@@ -245,6 +249,7 @@ function Dashboard({ s, run, turn, picks, toggle, onEnd, onQuit, onHelp, onBrief
             </div>
           </div>
         </div>
+        {level && <GoalBar level={level} s={s} />}
       </Frame>
 
       <div className="grid gap-5 lg:grid-cols-[1.05fr_1fr]">
@@ -336,6 +341,34 @@ function Dashboard({ s, run, turn, picks, toggle, onEnd, onQuit, onHelp, onBrief
         <button onClick={onBriefing} className="pix text-[10px] uppercase text-dim hover:text-cyan">How to play</button>
         <button onClick={onQuit} className="pix text-[10px] uppercase text-dim hover:text-danger">Abandon run</button>
       </div>
+    </div>
+  );
+}
+
+/** A campaign level's goal and star targets, with live progress. */
+function GoalBar({ level, s }: { level: LevelDef; s: GameState }) {
+  const t = level.track(s);
+  const frac = t.kind === 'yes' ? t.value : t.target > 0 ? Math.min(1, t.value / t.target) : 0;
+  const done = frac >= 1;
+  const fmt = (x: number) => (t.kind === 'usd' ? usd(x) : t.kind === 'pct' ? pct(x, 0) : String(Math.round(x)));
+  const monthsLeft = gameMonths(s.config) - s.month + 1;
+  return (
+    <div className="goal-bar mt-4 grid gap-3 border-t-2 border-line pt-3 md:grid-cols-[1.2fr_1fr] md:items-center" data-testid="goal-bar">
+      <div className="min-w-0">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <span className="pix text-[10px] uppercase text-warn">★ Goal · {level.goal.text}</span>
+          <span className={`num text-sm ${done ? 'text-accent' : 'text-fg'}`}>
+            {t.kind === 'yes' ? (done ? 'Done ✓' : 'Not yet') : `${t.label}: ${fmt(t.value)} / ${fmt(t.target)}`}
+          </span>
+        </div>
+        <div className="mt-1.5 h-3 bg-panel2" role="meter" aria-label={`Goal progress ${Math.round(frac * 100)}%`} aria-valuenow={Math.round(frac * 100)} aria-valuemin={0} aria-valuemax={100}>
+          <div className={`h-3 transition-[width] duration-500 ${done ? 'bg-accent' : 'bg-warn'}`} style={{ width: `${Math.max(2, frac * 100)}%` }} />
+        </div>
+      </div>
+      <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-dim">
+        {level.stars.map((x, i) => <li key={x.text}><span className="text-warn" aria-hidden="true">{'★'.repeat(i + 2)}</span> {x.text}</li>)}
+        <li className="pix text-[10px] uppercase text-cyan">{monthsLeft === 1 ? 'Final month' : `${monthsLeft} months left`}</li>
+      </ul>
     </div>
   );
 }
@@ -455,6 +488,15 @@ function previewLines(p: MovePreview): string[] {
   return lines;
 }
 
+/** What kind of move a card is, for the coloured tag. */
+const MOVE_KIND: Record<MoveId, { label: string; cls: string }> = {
+  hire_engineer: { label: 'Product', cls: 'text-cyan' }, ship_feature: { label: 'Product', cls: 'text-cyan' }, cs_push: { label: 'Retention', cls: 'text-cyan' }, pivot: { label: 'Product', cls: 'text-cyan' },
+  hire_rep: { label: 'Growth', cls: 'text-accent' }, hire_marketer: { label: 'Growth', cls: 'text-accent' }, boost_ads: { label: 'Growth', cls: 'text-accent' }, partnership: { label: 'Growth', cls: 'text-accent' }, enterprise: { label: 'Growth', cls: 'text-accent' },
+  raise_price: { label: 'Pricing', cls: 'text-warn' }, cut_price: { label: 'Pricing', cls: 'text-warn' }, annual_plans: { label: 'Cash', cls: 'text-warn' },
+  cut_ads: { label: 'Cost cut', cls: 'text-fire' }, cut_salaries: { label: 'Cost cut', cls: 'text-fire' }, restore_salaries: { label: 'Team', cls: 'text-fire' }, layoff: { label: 'Cost cut', cls: 'text-fire' },
+  venture_debt: { label: 'Funding', cls: 'text-violet' }, pitch: { label: 'Funding', cls: 'text-violet' },
+};
+
 function MoveCard({ s, id, index, picked, others, onToggle, explain }: { s: GameState; id: MoveId; index: number; picked: boolean; others: MoveId[]; onToggle: () => void; explain: boolean }) {
   const m = MOVES[id];
   const vote = voteChance(s, id);
@@ -471,11 +513,18 @@ function MoveCard({ s, id, index, picked, others, onToggle, explain }: { s: Game
         </div>
         <kbd className="num bg-ink px-1.5 text-xs text-dim">{index + 1}</kbd>
       </div>
-      <div className="pix mt-2 text-[10px] uppercase text-dim">{m.cost}</div>
+      <div className="pix mt-2 flex flex-wrap items-center gap-2 text-[10px] uppercase">
+        <span className={`bg-ink px-1.5 ${MOVE_KIND[id]?.cls ?? 'text-dim'}`}>{MOVE_KIND[id]?.label ?? 'Move'}</span>
+        <span className="text-dim">{m.cost}</span>
+      </div>
       <div className="mt-1 text-sm">{m.effect}</div>
       <div className="num mt-2 grid gap-0.5 text-xs text-dim">
         {previewLines(p).map((l) => <div key={l}>{l}</div>)}
-        <div className={tone}>Runway {months(p.before.runway)} → {months(p.after.runway)}</div>
+      </div>
+      <div className={`runway-pill num mt-2 inline-flex items-center gap-2 bg-ink px-2 py-1 text-xs ${tone}`}>
+        <span className="pix text-[10px] uppercase text-dim">Runway</span>
+        {months(p.before.runway)} → {months(p.after.runway)}
+        {Number.isFinite(runwayDelta) && Math.abs(runwayDelta) >= 0.05 && <b>{runwayDelta > 0 ? '+' : '−'}{months(Math.abs(runwayDelta))}</b>}
       </div>
       <div className="mt-2 text-[11px] italic text-dim">{m.lesson}</div>
       {explain && <div className="mt-2 border-l-2 border-cyan pl-2 text-[11px] text-cyan">{MOVE_HINTS[id]}</div>}
@@ -510,7 +559,7 @@ function MonthReport({ report, onClose }: { report: Report; onClose: () => void 
     }
   }
   const title = next.over
-    ? next.outcome === 'dead' ? `Month ${prev.month}: out of cash` : next.outcome === 'fired' ? `Month ${prev.month}: the board fired you` : next.outcome === 'acquired' ? `Month ${prev.month}: you sold` : next.outcome === 'ipo' ? 'Month 36: you rang the bell' : 'Month 36: you made it'
+    ? next.outcome === 'dead' ? `Month ${prev.month}: out of cash` : next.outcome === 'fired' ? `Month ${prev.month}: the board fired you` : next.outcome === 'acquired' ? `Month ${prev.month}: you sold` : next.outcome === 'ipo' ? `Month ${prev.month}: you rang the bell` : `Month ${prev.month}: you made it`
     : `Month ${prev.month} report`;
   return (
     <Modal title={title} kicker={next.over ? 'Game over' : 'End of month'} tone={next.over ? (next.outcome === 'dead' || next.outcome === 'fired' ? 'danger' : 'accent') : undefined}>

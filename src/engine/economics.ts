@@ -1,5 +1,5 @@
 import { PARAMS } from './params';
-import { ERAS } from './config';
+import { ERAS, MODES } from './config';
 import type { GameState, MonthRecord, Role } from './state';
 import { active, cents, clamp, interp, product, sum, usd } from './util';
 
@@ -35,7 +35,7 @@ export const marketBar = (month: number) => P.quality.marketBarStart + P.quality
 export function churnRate(s: GameState, month: number): number {
   const e = interp(P.elasticity, s.arpu / s.arpuRef);
   const gap = Math.max(0, marketBar(month) - s.quality);
-  const base = s.baseChurn * ERAS[s.config.era].churnMult * (1.5 - s.quality / 100) * e * s.churnPermMult * product(s, 'churnMult', month) * product(s, 'cs', month) * (1 + P.quality.marketGapChurn * gap);
+  const base = s.baseChurn * ERAS[s.config.era].churnMult * (MODES[s.config.mode].churnMult ?? 1) * (1.5 - s.quality / 100) * e * s.churnPermMult * product(s, 'churnMult', month) * product(s, 'cs', month) * (1 + P.quality.marketGapChurn * gap);
   return clamp(base + sum(s, 'churnAdd', month), 0, 1);
 }
 

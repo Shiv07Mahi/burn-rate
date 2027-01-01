@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { EVENTS, MODES, MOVE_IDS, SECTORS, TRAITS, dailyConfig, dailySeed, monthMath, mrrOf, newGame, runwayMonths } from '../../engine';
+import { EVENTS, LEVELS, MAX_STARS, MODES, MOVE_IDS, SECTORS, TRAITS, dailyConfig, dailySeed, levelUnlocked, monthMath, mrrOf, newGame, runwayMonths, totalStars } from '../../engine';
 import stats from '../../sim-stats.json';
 import { useProgress } from '../progress';
 import type { ChallengeLink } from '../App';
@@ -12,8 +12,8 @@ import type { Route } from '../App';
 import { ModePicker, type StartKind } from '../components/ModePicker';
 import type { GameConfig } from '../../engine';
 
-export function HomeScreen({ onStart, run, onResume, onGo, challenge, onChallenge, onDismissChallenge }: {
-  onStart: (kind: StartKind, config: GameConfig) => void; run: SavedRun | null; onResume: () => void; onGo: (r: Route) => void;
+export function HomeScreen({ onCampaign, onStart, run, onResume, onGo, challenge, onChallenge, onDismissChallenge }: {
+  onCampaign: () => void; onStart: (kind: StartKind, config: GameConfig) => void; run: SavedRun | null; onResume: () => void; onGo: (r: Route) => void;
   challenge: ChallengeLink | null; onChallenge: (c: ChallengeLink) => void; onDismissChallenge: () => void;
 }) {
   const today = todayUtc();
@@ -64,6 +64,7 @@ export function HomeScreen({ onStart, run, onResume, onGo, challenge, onChalleng
             <div className="frame mt-6 bg-panel/90 p-4">
               <ModePicker onStart={onStart} />
             </div>
+            <CampaignStrip onOpen={onCampaign} />
           </div>
           <Frame className="bg-panel/95" title={<span>Today's company · <span className="num normal-case">{today}</span></span>}>
             <div className="display text-3xl">{s.company.name}</div>
@@ -103,7 +104,7 @@ export function HomeScreen({ onStart, run, onResume, onGo, challenge, onChalleng
         <Big n={`${stats.randomAlive}%`} label={`of ${stats.games.toLocaleString('en-US')} random founders on Medium didn't go broke`} tone="text-fire" />
         <Big n={String(MOVE_IDS.length)} label="moves, from hiring to venture debt" />
         <Big n={String(EVENTS.length)} label="things that can go wrong, or right" />
-        <Big n="36" label="months to survive, one turn each" tone="text-accent" />
+        <Big n={String(LEVELS.length)} label={`campaign levels and ${MAX_STARS} stars, from the garage to the exit`} tone="text-warn" />
       </section>
 
       {/* How it plays */}
@@ -146,6 +147,27 @@ your exit  = what's left after debt
         </Frame>
       </section>
     </div>
+  );
+}
+
+/** The campaign on the home page: where you are and a button to carry on. */
+function CampaignStrip({ onOpen }: { onOpen: () => void }) {
+  const progress = useProgress();
+  const stars = progress.levels ?? {};
+  const total = totalStars(stars);
+  const next = LEVELS.find((l) => levelUnlocked(stars, l.n) && !(stars[l.id] >= 1));
+  return (
+    <button onClick={onOpen} data-testid="open-campaign" className="frame campaign-strip mt-4 grid w-full gap-2 bg-panel/90 p-3 text-left hover:bg-panel2 sm:grid-cols-[1fr_auto] sm:items-center">
+      <span>
+        <span className="pix text-[10px] uppercase text-warn">Campaign · 10 levels · ★ {total} / {MAX_STARS}</span>
+        <span className="display block text-lg leading-tight">{next ? `Level ${next.n}: ${next.name}` : 'Every level cleared. Go for three stars.'}</span>
+        <span className="block text-xs text-dim">{next ? next.brief : 'Replay any level for a better score.'}</span>
+      </span>
+      <span className="flex items-center gap-1 sm:flex-col sm:items-end" aria-hidden="true">
+        <span className="flex gap-1">{LEVELS.map((l) => <span key={l.id} className={`h-2.5 w-2.5 ${(stars[l.id] ?? 0) >= 1 ? 'bg-warn' : levelUnlocked(stars, l.n) ? 'bg-cyan blink' : 'bg-panel2'}`} />)}</span>
+        <span className="pix text-[10px] uppercase text-cyan">{next && next.n > 1 ? 'Continue ▸' : next ? 'Start ▸' : 'Open map ▸'}</span>
+      </span>
+    </button>
   );
 }
 

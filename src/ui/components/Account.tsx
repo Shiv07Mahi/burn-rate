@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { MODES, MODE_IDS } from '../../engine';
+import { MAX_STARS, MODES, MODE_IDS, totalStars } from '../../engine';
 import { usd } from '../format';
-import { authenticate, signOut, useAccount, useProgress } from '../progress';
+import { authenticate, modeLocked, signOut, useAccount, useProgress } from '../progress';
 import { Button, Modal } from './ui';
 
 export function AccountModal({ onClose }: { onClose: () => void }) {
@@ -48,12 +48,14 @@ export function AccountModal({ onClose }: { onClose: () => void }) {
         <dl className="num grid grid-cols-2 gap-y-2 text-sm">
           <dt className="text-dim">Games finished</dt><dd className="text-right">{progress.games}</dd>
           <dt className="text-dim">Badges</dt><dd className="text-right">{progress.badges.length}</dd>
-          <dt className="text-dim">Hard mode</dt><dd className="text-right">{progress.hardUnlocked ? 'Unlocked' : 'Locked'}</dd>
+          <dt className="text-dim">Campaign stars</dt><dd className="text-right text-warn">★ {totalStars(progress.levels ?? {})} / {MAX_STARS}</dd>
+          <dt className="text-dim">Hard mode</dt><dd className="text-right">{modeLocked('hard', progress) ? 'Locked' : 'Unlocked'}</dd>
+          <dt className="text-dim">Nightmare mode</dt><dd className="text-right">{modeLocked('brutal', progress) ? 'Locked' : 'Unlocked'}</dd>
           {MODE_IDS.map((m) => (
             <div key={m} className="contents"><dt className="text-dim">Best on {MODES[m].name}</dt><dd className="text-right">{progress.best[m] !== undefined ? usd(progress.best[m]!) : '-'}</dd></div>
           ))}
         </dl>
-        <p className="mt-4 text-xs text-dim">Your progress saves to your account and follows you to any device. Daily runs you submit go on the board under your username.</p>
+        <p className="mt-4 text-xs text-dim">Your progress saves to your account and follows you to any device. Campaign stars, badges, best scores and 30 days of history sync.</p>
         <div className="mt-5 flex gap-3">
           <Button onClick={onClose} testId="account-close">Done</Button>
           <Button kind="ghost" onClick={() => { signOut(); onClose(); }} testId="sign-out">Sign out</Button>

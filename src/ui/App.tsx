@@ -1,5 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { DEFAULT_CONFIG, dailySeed, isConfig, isoWeek, playGame, weeklyConfig, weeklySeed, type Decision, type GameConfig } from '../engine';
+import { DEFAULT_CONFIG, LEVEL_BY_ID, MAX_STARS, dailySeed, isConfig, isoWeek, levelSeed, playGame, totalStars, weeklyConfig, weeklySeed, type Decision, type GameConfig } from '../engine';
 import { FeedbackModal } from './components/Feedback';
 import { AccountModal } from './components/Account';
 import { Briefing, markBriefed, wasBriefed } from './components/Learn';
@@ -34,10 +34,11 @@ const HistoryScreen = lazy(load(() => import('./screens/History').then((m) => ({
 const MechanicsScreen = lazy(load(() => import('./screens/Mechanics').then((m) => ({ default: m.MechanicsScreen }))));
 const GuideScreen = lazy(load(() => import('./screens/Guide').then((m) => ({ default: m.GuideScreen }))));
 const InboxScreen = lazy(load(() => import('./screens/Inbox').then((m) => ({ default: m.InboxScreen }))));
+const CampaignScreen = lazy(load(() => import('./screens/Campaign').then((m) => ({ default: m.CampaignScreen }))));
 const ExpertScreen = lazy(load(() => import('./screens/Expert').then((m) => ({ default: m.ExpertScreen }))));
 
-export type Route = 'home' | 'play' | 'history' | 'engine' | 'mechanics' | 'guide' | 'about' | 'expert' | 'inbox';
-const ROUTES: Route[] = ['play', 'history', 'engine', 'mechanics', 'guide', 'about', 'expert', 'inbox'];
+export type Route = 'home' | 'play' | 'campaign' | 'history' | 'engine' | 'mechanics' | 'guide' | 'about' | 'expert' | 'inbox';
+const ROUTES: Route[] = ['play', 'campaign', 'history', 'engine', 'mechanics', 'guide', 'about', 'expert', 'inbox'];
 
 /** A challenge from a friend: the same company, and a score to beat. */
 export interface ChallengeLink {
@@ -56,7 +57,7 @@ function parseHash(): { route: Route; challenge: ChallengeLink | null } {
     try {
       const config = JSON.parse(atob(q.get('k') ?? '')) as unknown;
       const seed = q.get('s') ?? '';
-      if (isConfig(config) && /^[a-z0-9|-]{4,64}$/i.test(seed)) {
+      if (isConfig(config) && /^[a-z0-9|_-]{4,64}$/i.test(seed)) {
         return { route: 'home', challenge: { seed, config, payout: Math.max(0, Number(q.get('p')) || 0), name: (q.get('n') ?? 'A friend').slice(0, 16), outcome: (q.get('o') ?? '').slice(0, 12) } };
       }
     } catch {
@@ -113,7 +114,7 @@ export function App() {
 
   useEffect(() => {
     const titles: Record<Route, string> = {
-      home: 'Burn Rate', play: 'Burn Rate · Play', history: 'Burn Rate · Your history', engine: 'Burn Rate · The engine',
+      home: 'Burn Rate', play: 'Burn Rate · Play', campaign: 'Burn Rate · Campaign', history: 'Burn Rate · Your history', engine: 'Burn Rate · The engine',
       mechanics: 'Burn Rate · Mechanics', guide: 'Burn Rate · Understand the game', about: 'Burn Rate · About', expert: 'Burn Rate · Watch the expert', inbox: 'Burn Rate · Feedback inbox',
     };
     document.title = titles[route];
@@ -155,6 +156,13 @@ export function App() {
     begin({ seed, mode: kind === 'daily' && dailyDone(today, config.mode) ? 'practice' : kind, config, decisions: [] });
   };
 
+  /** A fresh company for one try at a campaign level. */
+  const startLevel = (id: string) => {
+    const level = LEVEL_BY_ID[id];
+    if (!level) return;
+    begin({ seed: levelSeed(id, randomPracticeSeed().slice(9)), mode: 'campaign', config: { ...level.config }, decisions: [] });
+  };
+
   const acceptChallenge = (c: ChallengeLink) => {
     begin({ seed: c.seed, mode: 'challenge', config: c.config, decisions: [], target: { payout: c.payout, name: c.name } });
     setChallenge(null);
@@ -175,7 +183,8 @@ export function App() {
     go('home');
   };
 
-  const home = <HomeScreen onStart={start} run={live ? run : null} onResume={() => go('play')} onGo={go} challenge={challenge} onChallenge={acceptChallenge} onDismissChallenge={() => setChallenge(null)} />;
+  const stars = totalStars(progress.levels ?? {});
+  const home = <HomeScreen onCampaign={() => go('campaign')} onStart={start} run={live ? run : null} onResume={() => go('play')} onGo={go} challenge={challenge} onChallenge={acceptChallenge} onDismissChallenge={() => setChallenge(null)} />;
 
   return (
     <div className="min-h-screen bg-ink text-fg">
@@ -198,6 +207,7 @@ export function App() {
           </div>
           <div className="hidden flex-wrap items-center gap-1 sm:gap-2 md:flex">
             <NavLink onClick={() => (live ? go('play') : go('home'))} active={route === 'play'}>{live ? 'Resume' : 'Play'}</NavLink>
+            <NavLink onClick={() => go('campaign')} active={route === 'campaign'} testId="nav-campaign">Campaign <span className="text-warn">★{stars}</span></NavLink>
             <NavLink onClick={() => go('history')} active={route === 'history'}>History</NavLink>
             <NavLink onClick={() => go('engine')} active={route === 'engine'}>Engine</NavLink>
             <NavLink onClick={() => go('mechanics')} active={route === 'mechanics'} testId="nav-mechanics">Mechanics</NavLink>
@@ -228,6 +238,7 @@ export function App() {
             <div className="grid grid-cols-2 gap-2">
               {([
                 [live ? 'Resume' : 'Play', () => (live ? go('play') : go('home')), route === 'play' || route === 'home'],
+                [`Campaign ★${stars}/${MAX_STARS}`, () => go('campaign'), route === 'campaign'],
                 ['History', () => go('history'), route === 'history'],
                 ['Understand the game', () => go('guide'), route === 'guide'],
                 ['Mechanics', () => go('mechanics'), route === 'mechanics'],
@@ -262,7 +273,12 @@ export function App() {
       <main id="main" className="mx-auto max-w-6xl px-4 py-6">
         <Suspense fallback={<p className="pix text-sm text-dim">Loading…</p>}>
           {route === 'home' && home}
-          {route === 'play' && (run ? <PlayScreen run={run} onDecide={decide} onQuit={quit} onHistory={() => go('history')} onPractice={() => start('practice', { ...(run.config ?? DEFAULT_CONFIG) })} onExpert={() => go('expert')} /> : home)}
+          {route === 'play' && (run ? (
+            <PlayScreen run={run} onDecide={decide} onQuit={quit} onHistory={() => go('history')} onExpert={() => go('expert')}
+              onPractice={() => (run.config?.level ? startLevel(run.config.level) : start('practice', { ...(run.config ?? DEFAULT_CONFIG) }))}
+              onLevel={startLevel} onCampaign={() => { saveRun(null); setRun(null); go('campaign'); }} />
+          ) : home)}
+          {route === 'campaign' && <CampaignScreen onStart={startLevel} />}
           {route === 'history' && <HistoryScreen onPlay={() => go('home')} onReplay={(e) => begin({ seed: e.seed, mode: 'practice', config: e.config ?? DEFAULT_CONFIG, decisions: [] })} />}
           {route === 'engine' && <EngineScreen />}
           {route === 'mechanics' && <MechanicsScreen />}
@@ -304,6 +320,7 @@ function Footer({ go, onFeedback }: { go: (r: Route) => void; onFeedback: () => 
           <div className="pix text-[11px] uppercase text-dim">Game</div>
           <ul className="mt-2 grid gap-1 text-sm">
             <li><button className="hover:text-accent" onClick={() => go('home')}>Play</button></li>
+            <li><button className="hover:text-accent" onClick={() => go('campaign')}>Campaign</button></li>
             <li><button className="hover:text-accent" onClick={() => go('history')}>Your history</button></li>
             <li><button className="hover:text-accent" onClick={() => go('expert')}>Watch the expert</button></li>
             <li><button className="hover:text-accent" onClick={() => go('guide')}>Understand the game</button></li>

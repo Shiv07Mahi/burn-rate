@@ -1,7 +1,7 @@
 // The expert: a founder that looks six months ahead before every move. It
 // sets the daily par score, drives "watch the expert", and plays the rival.
 // It sees only what the player sees.
-import { PARAMS } from './params';
+import { gameMonths } from './level-ids';
 import { applyMonth, mrrOf } from './economics';
 import { MOVES } from './moves';
 import { project } from './preview';
@@ -12,7 +12,7 @@ import { clone } from './util';
 export function lookahead(s: GameState, months = 6): number {
   const x = clone(s);
   x.rival = undefined;
-  for (let i = 0; i < months && x.month <= PARAMS.months; i++) {
+  for (let i = 0; i < months && x.month <= gameMonths(s.config); i++) {
     const r = applyMonth(x, 0);
     if (r.cashEnd < 0) return -1e9 + i;
     x.effects = x.effects.filter((e) => e.until > x.month);

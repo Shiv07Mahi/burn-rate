@@ -1,4 +1,5 @@
 import { PARAMS } from './params';
+import { gameMonths } from './level-ids';
 import { mrrOf } from './economics';
 import { factors, preMoney } from './fundraise';
 import type { GameState, Outcome } from './state';
@@ -43,7 +44,7 @@ export function finalize(s: GameState): Result {
     exitValue = s.exitValue ?? mrr * 12 * PARAMS.scoring.acquisitionMultiple;
     monthsSurvived = s.month - 1;
   } else {
-    monthsSurvived = PARAMS.months;
+    monthsSurvived = gameMonths(s.config);
     const firstArr = (s.history[0]?.mrr ?? mrr) * 12;
     if (mrr * 12 < firstArr * PARAMS.scoring.zombieArrGrowth) {
       outcome = 'zombie';

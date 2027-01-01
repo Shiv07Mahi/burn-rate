@@ -136,7 +136,15 @@ export function newGame(seed: string, config: GameConfig = DEFAULT_CONFIG): Game
   s.cash = MODES[config.mode].cash ?? Math.round((burn * runwayTarget) / 10_000) * 10_000;
   if (s.trait === 'lean') s.cash = Math.round((s.cash * 0.8) / 10_000) * 10_000;
   if (config.challenge) applyChallenge(s, config.challenge);
+  if (config.level) applyLevel(s, config.level);
   return s;
+}
+
+/** Small starting tweaks that make a campaign level play the way it teaches. */
+function applyLevel(s: GameState, id: string) {
+  if (id === 'whale') s.cash = Math.round((s.cash * 1.4) / 1_000) * 1_000;
+  if (id === 'winter') s.cash = 500_000;
+  if (id === 'crash') s.cash = 600_000;
 }
 
 /** Starting positions for the weekly crisis challenges. */

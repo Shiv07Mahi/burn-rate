@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  BADGES, DEFAULT_CONFIG, MODES, SECTORS, TRAITS, beginTurn, costliestDecision, earnedBadges, expertGame, finalize, mrrOf, newGame, ownership,
+  BADGES, DEFAULT_CONFIG, LEVELS, LEVEL_BY_ID, MODES, SECTORS, TRAITS, gameMonths, levelStars, type LevelDef, beginTurn, costliestDecision, earnedBadges, expertGame, finalize, mrrOf, newGame, ownership,
   playGame, resolve, rivalName, shareText, type CostliestDecision, type GameState, type MonthRecord, type PlayedGame, type Result,
 } from '../../engine';
 import { CashChart, OwnershipChart } from '../components/Charts';
@@ -9,14 +9,15 @@ import { WaterfallBar } from '../components/WaterfallBar';
 import { usd } from '../format';
 import { SpriteIcon } from '../pixel/scenes';
 import { HANDSHAKE, TOMBSTONE, TROPHY, ZOMBIE, COIN, type Sprite } from '../pixel/sprites';
-import { HARD_UNLOCK_PAYOUT, recordFinish, todayIso, useAccount, useProgress, type HistoryEntry } from '../progress';
+import { HARD_UNLOCK_PAYOUT, modeLocked, recordFinish, todayIso, useAccount, useProgress, type HistoryEntry, type Progress } from '../progress';
+import { Stars } from './Campaign';
 import { markDailyDone, type SavedRun } from '../storage';
 
 const OUTCOME: Record<string, { title: string; tone: string; sprite: Sprite; line: string }> = {
   dead: { title: 'Out of cash', tone: 'text-danger', sprite: TOMBSTONE, line: 'The fuse burned out.' },
   acquired: { title: 'Acquired', tone: 'text-accent', sprite: HANDSHAKE, line: 'You sold the company.' },
   zombie: { title: 'Zombie', tone: 'text-warn', sprite: ZOMBIE, line: 'Alive, but barely grew.' },
-  survivor: { title: 'You made it', tone: 'text-accent', sprite: TROPHY, line: '36 months. Still standing.' },
+  survivor: { title: 'You made it', tone: 'text-accent', sprite: TROPHY, line: 'Still standing at the end.' },
   fired: { title: 'Fired', tone: 'text-danger', sprite: TOMBSTONE, line: 'Your board fired you as CEO.' },
   ipo: { title: 'IPO', tone: 'text-accent', sprite: COIN, line: 'You rang the bell. The company went public.' },
 };
@@ -34,15 +35,21 @@ function ghostRun(history: HistoryEntry[], run: SavedRun, mode: string, excludeI
   }
 }
 
-export function EndScreen({ run, played, onHistory, onPractice, onHome, onExpert }: {
+export function EndScreen({ run, played, onHistory, onPractice, onHome, onExpert, onLevel, onCampaign }: {
   run: SavedRun; played: PlayedGame; onHistory: () => void; onPractice: () => void; onHome: () => void; onExpert: () => void;
+  onLevel?: (id: string) => void; onCampaign?: () => void;
 }) {
   const s = played.final;
   const r = useMemo(() => finalize(s), [s]);
   const badges = useMemo(() => earnedBadges(s, r), [s, r]);
   const mode = s.config.mode;
+  const level = s.config.level ? LEVEL_BY_ID[s.config.level] : undefined;
+  const stars = level ? levelStars(level, s, r) : 0;
+  const total = gameMonths(s.config);
   const account = useAccount();
   const progress = useProgress();
+  // What this run opened, judged against progress from before it was recorded.
+  const [before] = useState<Progress>(progress);
   const [unlocked, setUnlocked] = useState(false);
   const [entryId, setEntryId] = useState<string | undefined>(undefined);
   const [costly, setCostly] = useState<CostliestDecision | null | 'loading'>('loading');
@@ -65,11 +72,11 @@ export function EndScreen({ run, played, onHistory, onPractice, onHome, onExpert
     setUnlocked(recordFinish({
       date: todayIso(), kind: run.mode, mode, seed: run.seed, company: s.company.name, outcome: r.outcome,
       payout: Math.round(r.founderPayout), month: r.deathMonth ?? r.monthsSurvived, peakMrr: Math.round(r.peakMrr),
-      decisions: run.decisions, config: s.config,
+      decisions: run.decisions, config: s.config, ...(level ? { level: level.id, stars } : {}),
     }, badges.map((b) => b.id)));
     const latest = progressId();
     setEntryId(latest);
-  }, [run.seed, run.decisions, run.mode, mode, r, badges, s.company.name, s.config]);
+  }, [run.seed, run.decisions, run.mode, mode, r, badges, s.company.name, s.config, level, stars]);
 
   useEffect(() => {
     const a = window.setTimeout(() => setCostly(costliestDecision(played, run.decisions)), 40);
@@ -85,7 +92,7 @@ export function EndScreen({ run, played, onHistory, onPractice, onHome, onExpert
 
   const ghost = useMemo(() => ghostRun(progress.history, run, mode, entryId), [progress.history, run, mode, entryId]);
   const own = useMemo(() => played.states.slice(1).map((st, i) => ({ month: i + 1, you: ownership(st.captable, 'founders') })), [played]);
-  const share = shareText(s, r, { url: window.location.origin, par: par ?? undefined });
+  const share = shareText(s, r, { url: window.location.origin, par: par ?? undefined, stars: level ? stars : undefined });
   const o = OUTCOME[r.outcome];
   const link = challengeLink(run, s, r, account?.username);
   const beatTarget = run.target ? r.founderPayout > run.target.payout : null;
@@ -103,6 +110,7 @@ export function EndScreen({ run, played, onHistory, onPractice, onHome, onExpert
 
   return (
     <div className="grid gap-5" data-testid="end-screen">
+      {level && <LevelResult level={level} s={s} r={r} stars={stars} before={before} onLevel={onLevel} onCampaign={onCampaign} />}
       <Frame hot={r.outcome === 'dead' || r.outcome === 'fired' ? 'fire' : 'accent'} className="memo">
         <div className="pix flex flex-wrap justify-between gap-2 border-b-2 border-line pb-2 text-[10px] uppercase text-dim">
           <span>Investor memo · confidential</span>
@@ -111,7 +119,7 @@ export function EndScreen({ run, played, onHistory, onPractice, onHome, onExpert
         <div className="mt-4 grid items-center gap-6 md:grid-cols-[auto_1fr_auto]">
           <div className="reveal justify-self-center bg-panel2 p-4"><SpriteIcon sprite={o.sprite} scale={8} label={o.title} /></div>
           <div>
-            <Eyebrow>{run.mode === 'daily' ? 'Daily run' : run.mode === 'weekly' ? 'Weekly crisis' : run.mode === 'challenge' ? 'Challenge' : 'Practice'} · ended month {Math.min(36, r.deathMonth ?? r.monthsSurvived + (r.outcome === 'survivor' || r.outcome === 'zombie' || r.outcome === 'ipo' ? 0 : 1))}</Eyebrow>
+            <Eyebrow>{level ? `Level ${level.n} · ${level.name}` : run.mode === 'daily' ? 'Daily run' : run.mode === 'weekly' ? 'Weekly crisis' : run.mode === 'challenge' ? 'Challenge' : 'Practice'} · ended month {Math.min(total, r.deathMonth ?? r.monthsSurvived + (r.outcome === 'survivor' || r.outcome === 'zombie' || r.outcome === 'ipo' ? 0 : 1))} of {total}</Eyebrow>
             <h1 className={`display mt-1 text-5xl sm:text-6xl ${o.tone}`} data-testid="outcome">{o.title}</h1>
             <p className="mt-2 text-dim">
               {o.line}{' '}
@@ -209,7 +217,8 @@ export function EndScreen({ run, played, onHistory, onPractice, onHome, onExpert
         <Frame title="What next">
           <p className="text-sm text-dim">This run is saved in your history for 30 days{account ? ' and synced to your account' : ' in this browser'}.</p>
           <div className="mt-4 flex flex-wrap gap-3">
-            <Button onClick={onPractice}>Play again ▸</Button>
+            <Button onClick={onPractice}>{level ? 'Try this level again ▸' : 'Play again ▸'}</Button>
+            {level && onCampaign && <Button kind="ghost" onClick={onCampaign}>Campaign map</Button>}
             <Button kind="ghost" onClick={onHistory}>Your history</Button>
             <Button kind="ghost" onClick={onExpert}>Watch the expert</Button>
             <Button kind="ghost" onClick={onHome}>Home</Button>
@@ -217,6 +226,53 @@ export function EndScreen({ run, played, onHistory, onPractice, onHome, onExpert
         </Frame>
       </div>
     </div>
+  );
+}
+
+/** The campaign result: stars, the goal checklist, and the way on. */
+function LevelResult({ level, s, r, stars, before, onLevel, onCampaign }: {
+  level: LevelDef; s: GameState; r: Result; stars: number; before: Progress; onLevel?: (id: string) => void; onCampaign?: () => void;
+}) {
+  const next = LEVELS[level.n];
+  const best = before.levels?.[level.id] ?? 0;
+  const firstClear = stars >= 1 && best === 0;
+  const opened = firstClear && next ? next : undefined;
+  const after: Progress = { ...before, levels: { ...(before.levels ?? {}), [level.id]: Math.max(best, stars) } };
+  const unlockedMode = (['hard', 'brutal'] as const).find((m) => modeLocked(m, before) && !modeLocked(m, after));
+  const rules = [level.goal, ...level.stars];
+  return (
+    <Frame hot={stars ? 'accent' : 'fire'} className="level-result">
+      <div className="grid items-center gap-6 md:grid-cols-[auto_1fr_auto]">
+        <div className="text-center">
+          <div className="pix text-[10px] uppercase text-dim">Level {level.n}</div>
+          <div className="star-pop mt-1" data-testid="level-stars"><Stars n={stars} size="text-5xl sm:text-6xl" /></div>
+        </div>
+        <div>
+          <h1 className={`display text-4xl sm:text-5xl ${stars ? 'text-accent' : 'text-fire'}`} data-testid="level-outcome">
+            {stars === 3 ? 'Perfect run' : stars ? 'Level cleared' : 'Goal missed'}
+          </h1>
+          <ul className="mt-3 grid gap-1 text-sm">
+            {rules.map((g, i) => {
+              const met = i === 0 ? stars >= 1 : g.met(s, r) && stars >= 1;
+              return (
+                <li key={g.text} className="flex items-center gap-2">
+                  <span className={met ? 'text-accent' : 'text-danger'} aria-hidden="true">{met ? '✓' : '✗'}</span>
+                  <span className={met ? '' : 'text-dim'}><span className="pix mr-2 text-[10px] uppercase text-dim">{i === 0 ? 'Goal' : `Star ${i + 1}`}</span>{g.text}</span>
+                </li>
+              );
+            })}
+          </ul>
+          {best > stars && <p className="mt-2 text-xs text-dim">Your best on this level is still {best} star{best > 1 ? 's' : ''}.</p>}
+          {opened && <p className="pix mt-3 text-[11px] uppercase text-warn">Level {opened.n} unlocked: {opened.name}</p>}
+          {unlockedMode && <p className="pix mt-1 text-[11px] uppercase text-warn">{MODES[unlockedMode].name} difficulty unlocked for daily runs</p>}
+        </div>
+        <div className="flex flex-wrap gap-3 md:flex-col">
+          {stars >= 1 && next && onLevel && <Button kind="fire" onClick={() => onLevel(next.id)} testId="next-level">Level {next.n}: {next.name} ▸</Button>}
+          {onLevel && <Button kind={stars ? 'ghost' : 'fire'} onClick={() => onLevel(level.id)} testId="retry-level">{stars ? 'Go for more stars' : 'Try again'}</Button>}
+          {onCampaign && <Button kind="ghost" onClick={onCampaign} testId="campaign-map">Campaign map</Button>}
+        </div>
+      </div>
+    </Frame>
   );
 }
 
@@ -320,7 +376,8 @@ function ResultCard({ s, r, par }: { s: GameState; r: Result; par: number | null
       const cell = 34;
       const gx = 700;
       const gy = 170;
-      for (let i = 0; i < 36; i++) {
+      const months = gameMonths(s.config);
+      for (let i = 0; i < months; i++) {
         const h = s.history[i];
         const col = i % 12;
         const row = Math.floor(i / 12);
@@ -332,7 +389,14 @@ function ResultCard({ s, r, par }: { s: GameState; r: Result; par: number | null
       }
       ctx.fillStyle = '#9aa0c8';
       ctx.font = '18px Silkscreen, monospace';
-      ctx.fillText('36 MONTHS OF RUNWAY', 460, 400);
+      ctx.fillText(`${months} MONTHS OF RUNWAY`, 460, 400);
+      const lvl = s.config.level ? LEVEL_BY_ID[s.config.level] : undefined;
+      if (lvl) {
+        const got = levelStars(lvl, s, r);
+        ctx.fillStyle = '#ffd23f';
+        ctx.font = '700 40px "Pixelify Sans", monospace';
+        ctx.fillText(`LEVEL ${lvl.n} ${'★'.repeat(got)}${'☆'.repeat(3 - got)}`, 700, 50);
+      }
       ctx.fillStyle = '#7df9ff';
       // Shrink the footer until the address fits, so long preview hosts are not cut off.
       const footer = `CAN YOU BEAT IT? ${window.location.host.toUpperCase()}`;

@@ -4,7 +4,9 @@ A browser game where you run a startup for 36 months and try not to run out of c
 
 You start with about 16 to 20 months of runway. Every month you pick up to 2 of 4 moves, deal with an event or a dilemma, and decide when to raise money and on what terms. When VCs want in, you name your own valuation. After you raise, your board sets targets and can fire you. From month 24, buyers may offer to buy the company, and a big enough company goes public at month 36. Your score is what you walk away with after the exit waterfall. Everyone gets the same company, market and luck each day.
 
-**Three modes.** Easy (Garage): $700k, a calm first 6 months and an advisor note on every move. Medium (Seed): the standard game. Hard (Funding winter): $400k, investors who want a burn multiple of 2 or less, and shocks with no warning. Hard unlocks after a Medium game that pays you $1M or more.
+**Four difficulties.** Easy (Garage): $700k, a calm first 6 months and an advisor note on every move. Medium (Seed): the standard game. Hard (Funding winter): $400k, investors who want a burn multiple of 2 or less, and shocks with no warning. Nightmare (Down round): $350k, a shock one month in five, 10% more churn, and investors who want a burn multiple of 1.5 or less. Hard unlocks after a Medium game that pays you $1M or more, or campaign level 5. Nightmare unlocks after $1M on Hard, or campaign level 7.
+
+**A 10-level campaign.** Four chapters, from the garage to the exit. Each level fixes the difficulty, market and length (12 to 36 months), teaches one idea, and sets a goal plus two harder targets: keep the lights on for a year, get to 100 customers, reach $20k MRR, survive losing your biggest customer, raise a Seed without giving the company away, out-earn a copycat, live through a funding winter, reach profit, take $1M home, and finally a Nightmare-mode crash. Meet the goal for one star and each target for another; clearing a level opens the next. Every try is a fresh company. Stars sync to your account like the rest of your progress.
 
 **Every company plays differently.** Each day picks a sector (B2B software, consumer app, fintech or hardware), a market era (normal, a 2021-style boom, 2022-style rate hikes or a 2008-style crash) and a company quirk (one whale customer, a great product with no sales, viral but leaky, an expensive team or a lean start). Eras are made-up scenarios inspired by those periods, not historical data. Practice runs let you pick the sector and era, and add a computer rival that chases the same customers.
 
@@ -173,14 +175,14 @@ Everything runs on Vercel's and Upstash's free tiers. There is no paid service i
 ```
 src/engine/   params.ts config.ts state.ts rng.ts company.ts economics.ts moves.ts events.ts
               fundraise.ts captable.ts waterfall.ts score.ts game.ts rival.ts expert.ts
-              replay.ts preview.ts share.ts advisor.ts achievements.ts
+              replay.ts preview.ts share.ts advisor.ts achievements.ts levels.ts level-ids.ts
 src/music/    score.ts (the chiptune, shared by the browser synth and the WAV renderer)
-src/ui/       screens (home, play, pitch, end, history, expert, mechanics, guide, engine, about),
+src/ui/       screens (home, campaign, play, pitch, end, history, expert, mechanics, guide, engine, about),
               pixel sprites, scenes and cosmetics, components, sound, storage, progress sync
 api/          auth.ts progress.ts (Vercel functions)
 server/       account and progress logic, Upstash adapter
 scripts/      render-music.ts
-sim/          bots.ts run.ts
+sim/          bots.ts run.ts levels.ts
 tests/        unit, property, golden-game, API and UI tests
 e2e/          Playwright game test
 ```

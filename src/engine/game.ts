@@ -10,6 +10,7 @@ import { rivalPolicy } from './rival';
 import { MOVES, MOVE_IDS } from './moves';
 import { pickOne, pickWeighted, rng } from './rng';
 import { finalize } from './score';
+import { gameMonths } from './level-ids';
 import type { Decision, GameState, MoveId, Turn } from './state';
 import { bumpMorale, clamp, clone, usd } from './util';
 
@@ -272,7 +273,7 @@ export function resolve(prev: GameState, d: Decision, turn: Turn = beginTurn(pre
     return finalizeState(s);
   }
   s.month = t + 1;
-  if (s.month > P.months) {
+  if (s.month > gameMonths(s.config)) {
     s.over = true;
     return finalizeState(s);
   }

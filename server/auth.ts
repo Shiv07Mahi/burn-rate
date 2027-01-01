@@ -3,7 +3,7 @@
 // AUTH_SECRET environment variable, which only lives in Vercel.
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import bcrypt from 'bcryptjs';
-import { BADGES, MODE_IDS, type Mode } from '../src/engine';
+import { BADGES, LEVEL_IDS, MODE_IDS, type Mode } from '../src/engine';
 import { HttpError, validNickname } from './http';
 
 export interface KV {
@@ -20,7 +20,7 @@ export type Theme = (typeof THEMES)[number];
 export interface HistoryEntry {
   id: string;
   date: string; // YYYY-MM-DD, UTC
-  kind: 'daily' | 'practice' | 'weekly' | 'challenge';
+  kind: 'daily' | 'practice' | 'weekly' | 'challenge' | 'campaign';
   mode: Mode;
   seed: string;
   company: string;
@@ -28,6 +28,8 @@ export interface HistoryEntry {
   payout: number;
   month: number;
   peakMrr: number;
+  level?: string;
+  stars?: number;
 }
 
 export interface Progress {
@@ -41,11 +43,13 @@ export interface Progress {
   streak: number;
   lastDaily: string;
   cosmetics: { office: string; outfit: string };
+  /** Best stars per campaign level. */
+  levels: Record<string, number>;
 }
 
 export const EMPTY_PROGRESS: Progress = {
   hardUnlocked: false, badges: [], best: {}, games: 0, theme: 'pixel', music: false,
-  history: [], streak: 0, lastDaily: '', cosmetics: { office: 'default', outfit: 'default' },
+  history: [], streak: 0, lastDaily: '', cosmetics: { office: 'default', outfit: 'default' }, levels: {},
 };
 export const HISTORY_DAYS = 30;
 export const HISTORY_MAX = 120;
@@ -174,7 +178,7 @@ const BADGE_IDS = new Set(BADGES.map((b) => b.id));
 export function mergeProgress(cur: Progress, raw: unknown): Progress {
   if (!raw || typeof raw !== 'object') throw new HttpError(400, 'Expected a JSON body');
   const b = raw as Record<string, unknown>;
-  const out: Progress = { ...cur, best: { ...cur.best }, badges: [...cur.badges] };
+  const out: Progress = { ...cur, best: { ...cur.best }, badges: [...cur.badges], levels: { ...(cur.levels ?? {}) } };
   if (b.hardUnlocked === true) out.hardUnlocked = true;
   if (Array.isArray(b.badges)) for (const x of b.badges) if (typeof x === 'string' && BADGE_IDS.has(x) && !out.badges.includes(x)) out.badges.push(x);
   if (b.best && typeof b.best === 'object') {
@@ -195,11 +199,17 @@ export function mergeProgress(cur: Progress, raw: unknown): Progress {
       outfit: typeof c.outfit === 'string' && /^[a-z_]{1,20}$/.test(c.outfit) ? c.outfit : out.cosmetics.outfit,
     };
   }
+  if (b.levels && typeof b.levels === 'object') {
+    for (const id of LEVEL_IDS) {
+      const v = (b.levels as Record<string, unknown>)[id];
+      if (typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= 3) out.levels[id] = Math.max(out.levels[id] ?? 0, v);
+    }
+  }
   if (Array.isArray(b.history)) out.history = mergeHistory(out.history, b.history);
   return out;
 }
 
-const KINDS = ['daily', 'practice', 'weekly', 'challenge'];
+const KINDS = ['daily', 'practice', 'weekly', 'challenge', 'campaign'];
 function cleanEntry(x: unknown): HistoryEntry | null {
   if (!x || typeof x !== 'object') return null;
   const e = x as Record<string, unknown>;
@@ -209,7 +219,10 @@ function cleanEntry(x: unknown): HistoryEntry | null {
   const payout = num(e.payout), month = num(e.month), peakMrr = num(e.peakMrr);
   if (!id || !date || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !seed || !company || !outcome || payout === null || month === null || peakMrr === null) return null;
   if (!KINDS.includes(e.kind as string) || !(MODE_IDS as string[]).includes(e.mode as string)) return null;
-  return { id, date, kind: e.kind as HistoryEntry['kind'], mode: e.mode as Mode, seed, company, outcome, payout, month, peakMrr };
+  const entry: HistoryEntry = { id, date, kind: e.kind as HistoryEntry['kind'], mode: e.mode as Mode, seed, company, outcome, payout, month, peakMrr };
+  if (typeof e.level === 'string' && LEVEL_IDS.includes(e.level)) entry.level = e.level;
+  if (typeof e.stars === 'number' && Number.isInteger(e.stars) && e.stars >= 0 && e.stars <= 3) entry.stars = e.stars;
+  return entry;
 }
 
 /** Union by id, newest first, only the last 30 days. */

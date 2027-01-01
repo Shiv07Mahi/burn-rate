@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { BADGES, CHALLENGES, MODES, MODE_IDS, type Mode } from '../../engine';
+import { BADGES, CHALLENGES, LEVEL_BY_ID, MODES, MODE_IDS, type Mode } from '../../engine';
 import { useThemeColors } from '../components/Charts';
 import { Button, Eyebrow, Frame, Num } from '../components/ui';
 import { usd } from '../format';
@@ -91,7 +91,7 @@ export function HistoryScreen({ onPlay, onReplay }: { onPlay: () => void; onRepl
                   <tr key={e.id} className="border-t-2 border-line/50">
                     <td className="num py-1.5 pr-2 text-dim">{e.date.slice(5)}</td>
                     <td className="pr-2">{e.company}</td>
-                    <td className="pr-2 text-dim">{e.kind}</td>
+                    <td className="pr-2 text-dim">{e.kind === 'campaign' && e.level && LEVEL_BY_ID[e.level] ? <>Level {LEVEL_BY_ID[e.level].n} <span className="text-warn">{'★'.repeat(e.stars ?? 0)}</span><span className="text-line">{'★'.repeat(3 - (e.stars ?? 0))}</span></> : e.kind}</td>
                     <td className="pr-2 text-dim">{MODES[e.mode].name}</td>
                     <td className={`pr-2 ${e.outcome === 'dead' || e.outcome === 'fired' ? 'text-danger' : 'text-accent'}`}>{OUT[e.outcome] ?? e.outcome}{e.outcome === 'dead' ? ` m${e.month}` : ''}</td>
                     <td className="num pr-2 text-right">{usd(score(e))}</td>

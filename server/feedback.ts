@@ -28,8 +28,8 @@ export interface Feedback {
 
 export const FEEDBACK_CAP = 2000;
 export const MESSAGE_MAX = 2000;
-const PAGES = ['home', 'play', 'history', 'engine', 'mechanics', 'guide', 'about', 'expert'];
-const MODES = ['easy', 'medium', 'hard'];
+const PAGES = ['home', 'play', 'campaign', 'history', 'engine', 'mechanics', 'guide', 'about', 'expert'];
+const MODES = ['easy', 'medium', 'hard', 'brutal'];
 const THEMES = ['pixel', 'future', 'terminal'];
 
 const clean = (v: unknown, max: number) =>

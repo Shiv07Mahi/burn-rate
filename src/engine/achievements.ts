@@ -1,5 +1,7 @@
 // Badges earned over a game, computed from the final state and its history.
 import { ownership } from './captable';
+import { gameMonths } from './level-ids';
+import { PARAMS } from './params';
 import type { Result } from './score';
 import type { GameState } from './state';
 
@@ -27,6 +29,7 @@ export const BADGES: Badge[] = [
 export function earnedBadges(s: GameState, r: Result): Badge[] {
   const got = new Set<string>();
   const alive = r.outcome !== 'dead';
+  const full = gameMonths(s.config) === PARAMS.months; // month-36 badges only count in a full game
   for (const h of s.history) {
     if (h.netBurn <= 0) got.add('default_alive');
   }
@@ -34,8 +37,8 @@ export function earnedBadges(s: GameState, r: Result): Badge[] {
   if (s.stagesRaised.includes('Seed')) got.add('seed');
   if (s.stagesRaised.includes('Series A')) got.add('series_a');
   if (s.stagesRaised.includes('Series B')) got.add('series_b');
-  if ((r.outcome === 'survivor' || r.outcome === 'zombie') && s.stagesRaised.length === 0) got.add('bootstrapped');
-  if (r.outcome === 'survivor' || r.outcome === 'zombie') got.add('survivor');
+  if (full && (r.outcome === 'survivor' || r.outcome === 'zombie' || r.outcome === 'ipo') && s.stagesRaised.length === 0) got.add('bootstrapped');
+  if (full && (r.outcome === 'survivor' || r.outcome === 'zombie' || r.outcome === 'ipo')) got.add('survivor');
   if (r.outcome === 'acquired') got.add('exit');
   if (alive && s.history.some((h) => h.runway < 3)) got.add('phoenix');
   if (alive && ownership(s.captable, 'founders') > 0.5) got.add('majority');

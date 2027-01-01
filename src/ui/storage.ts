@@ -1,6 +1,6 @@
 import type { Decision, GameConfig, Mode as GameMode } from '../engine';
 
-export type Mode = 'daily' | 'practice' | 'weekly' | 'challenge';
+export type Mode = 'daily' | 'practice' | 'weekly' | 'challenge' | 'campaign';
 
 export interface SavedRun {
   seed: string;

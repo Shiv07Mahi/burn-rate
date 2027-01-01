@@ -1,8 +1,7 @@
 import { useState } from 'react';
 import { ERAS, ERA_IDS, MODES, MODE_IDS, SECTORS, SECTOR_IDS, dailyEra, dailySector, isoWeek, weeklyChallenge, type Era, type GameConfig, type Mode, type Sector } from '../../engine';
-import { HARD_UNLOCK_PAYOUT, useProgress } from '../progress';
+import { modeLocked, unlockText, useProgress } from '../progress';
 import { dailyDone, todayUtc } from '../storage';
-import { usd } from '../format';
 import { Button } from './ui';
 
 export type StartKind = 'daily' | 'practice' | 'weekly';
@@ -18,23 +17,25 @@ export function ModePicker({ onStart }: { onStart: (kind: StartKind, config: Gam
   const [practice, setPractice] = useState(false);
   const [pEra, setPEra] = useState<Era>('normal');
   const [rival, setRival] = useState(true);
-  const locked = (m: Mode) => m === 'hard' && !progress.hardUnlocked;
+  const locked = (m: Mode) => modeLocked(m, progress);
   const done = dailyDone(today, mode);
 
   return (
     <div className="mode-picker" data-testid="mode-picker">
-      <div role="radiogroup" aria-label="Difficulty" className="grid grid-cols-3 gap-2">
+      <div role="radiogroup" aria-label="Difficulty" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         {MODE_IDS.map((m) => (
           <button key={m} role="radio" aria-checked={mode === m} disabled={locked(m)} onClick={() => setMode(m)} data-testid={`mode-${m}`}
             className={`frame p-2 text-left text-sm ${mode === m ? 'frame-hot bg-panel2' : 'hover:bg-panel2'} ${locked(m) ? 'opacity-60' : ''}`}>
-            <div className="pix text-[10px] uppercase text-dim">{MODES[m].name}</div>
-            <div className="display text-base leading-tight sm:text-lg">{locked(m) ? '🔒 ' : ''}{MODES[m].title}</div>
+            <div className="pix flex items-center justify-between text-[10px] uppercase text-dim">
+              <span className={m === 'brutal' ? 'text-danger' : m === 'hard' ? 'text-fire' : ''}>{MODES[m].name}</span>
+              <span aria-hidden="true" className="tracking-[-0.1em]">{'▮'.repeat(MODE_IDS.indexOf(m) + 1)}</span>
+            </div>
+            <div className="display text-base leading-tight">{locked(m) ? '🔒 ' : ''}{MODES[m].title}</div>
           </button>
         ))}
       </div>
       <p className="mt-2 min-h-[2.5rem] text-sm text-fg/90">
-        {locked(mode) ? `Finish a Medium game with a payout of ${usd(HARD_UNLOCK_PAYOUT)} or more to unlock.` : MODES[mode].blurb}
-        {mode === 'hard' && !progress.hardUnlocked && ' '}
+        {locked(mode) ? unlockText(mode) : MODES[mode].blurb}
       </p>
       <p className="pix mt-1 text-[10px] uppercase text-dim">
         Today: <span className="text-fg">{SECTORS[sector].name}</span> · <span className={era === 'normal' ? 'text-fg' : era === 'boom' ? 'text-accent' : 'text-fire'}>{ERAS[era].name}</span>

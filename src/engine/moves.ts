@@ -1,4 +1,5 @@
 import { PARAMS } from './params';
+import { gameMonths } from './level-ids';
 import { issueWarrant } from './captable';
 import { headcount, marketBar, mrrOf } from './economics';
 import { pickOne, rng } from './rng';
@@ -282,7 +283,7 @@ export const MOVES: Record<MoveId, MoveDef> = {
     cost: 'Founder time: new customers x 0.9 for 2 months',
     effect: 'Opens a round. Term sheets arrive in 2 months',
     lesson: 'Raising is a distraction with a deadline',
-    eligible: (s) => !s.round && s.month >= s.cooldownUntil && s.roundsRaised < PARAMS.fundraise.stages.length && s.month <= PARAMS.months - M.pitchMonths,
+    eligible: (s) => !s.round && s.month >= s.cooldownUntil && s.roundsRaised < PARAMS.fundraise.stages.length && s.month <= gameMonths(s.config) - M.pitchMonths,
     apply: (s) => {
       s.raiseAttempts += 1;
       s.round = { stage: s.roundsRaised, attempt: s.raiseAttempts, openedMonth: s.month, closeMonth: s.month + M.pitchMonths };

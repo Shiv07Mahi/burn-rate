@@ -1,7 +1,7 @@
 // Progress lives in this browser and, if you sign in, in your account too.
 // Unlocks and badges only grow, and best scores only go up.
 import { useSyncExternalStore } from 'react';
-import { PARAMS, type Decision, type GameConfig, type Mode } from '../engine';
+import { LEVEL_IDS, PARAMS, type Decision, type GameConfig, type Mode } from '../engine';
 
 export const THEMES = ['pixel', 'future', 'terminal'] as const;
 export type Theme = (typeof THEMES)[number];
@@ -11,7 +11,7 @@ export const THEME_INFO: Record<Theme, { name: string; blurb: string }> = {
   terminal: { name: 'Terminal', blurb: 'Green phosphor on a 1980s trading screen.' },
 };
 
-export type RunKind = 'daily' | 'practice' | 'weekly' | 'challenge';
+export type RunKind = 'daily' | 'practice' | 'weekly' | 'challenge' | 'campaign';
 
 /** One finished run. Decisions stay in this browser (for replays and ghosts); the rest syncs to your account. */
 export interface HistoryEntry {
@@ -25,6 +25,9 @@ export interface HistoryEntry {
   payout: number;
   month: number;
   peakMrr: number;
+  /** Campaign runs: the level and the stars it earned. */
+  level?: string;
+  stars?: number;
   decisions?: Decision[];
   config?: GameConfig;
 }
@@ -40,6 +43,8 @@ export interface Progress {
   streak: number;
   lastDaily: string;
   cosmetics: { office: string; outfit: string };
+  /** Best stars per campaign level, 1 to 3. */
+  levels: Record<string, number>;
 }
 
 export interface Account {
@@ -52,12 +57,27 @@ interface State {
   account: Account | null;
 }
 
-const EMPTY: Progress = { hardUnlocked: false, badges: [], best: {}, games: 0, theme: 'pixel', music: false, history: [], streak: 0, lastDaily: '', cosmetics: { office: 'default', outfit: 'default' } };
+const EMPTY: Progress = { hardUnlocked: false, badges: [], best: {}, games: 0, theme: 'pixel', music: false, history: [], streak: 0, lastDaily: '', cosmetics: { office: 'default', outfit: 'default' }, levels: {} };
 export const HISTORY_DAYS = 30;
 const PKEY = 'burnrate:progress';
 const AKEY = 'burnrate:account';
-/** The payout on Medium that unlocks Hard. */
+/** The payout on Medium that unlocks Hard, and on Hard that unlocks Nightmare. */
 export const HARD_UNLOCK_PAYOUT = 1_000_000;
+export const BRUTAL_UNLOCK_PAYOUT = 1_000_000;
+
+/** Is this difficulty still locked? Hard opens with $1M on Medium or campaign level 5;
+ * Nightmare with $1M on Hard or campaign level 7. */
+export function modeLocked(m: Mode, p: Progress): boolean {
+  if (m === 'hard') return !(p.hardUnlocked || (p.levels?.seed ?? 0) >= 1);
+  if (m === 'brutal') return !((p.best.hard ?? 0) >= BRUTAL_UNLOCK_PAYOUT || (p.levels?.winter ?? 0) >= 1);
+  return false;
+}
+
+export function unlockText(m: Mode): string {
+  if (m === 'hard') return 'Take home $1M on Medium, or clear campaign level 5, to unlock.';
+  if (m === 'brutal') return 'Take home $1M on Hard, or clear campaign level 7, to unlock.';
+  return '';
+}
 
 const read = <T,>(k: string, fallback: T): T => {
   try {
@@ -77,7 +97,10 @@ const write = (k: string, v: unknown) => {
 };
 
 /** A theme that no longer exists falls back to Pixel. */
-const validTheme = (p: Progress): Progress => ((THEMES as readonly string[]).includes(p.theme) ? p : { ...p, theme: 'pixel' });
+const validTheme = (p: Progress): Progress => {
+  const q = p.levels && typeof p.levels === 'object' ? p : { ...p, levels: {} };
+  return (THEMES as readonly string[]).includes(q.theme) ? q : { ...q, theme: 'pixel' };
+};
 
 let state: State = {
   progress: validTheme(read<Progress>(PKEY, EMPTY)),
@@ -116,6 +139,10 @@ export function merge(a: Progress, b: Partial<Progress>): Progress {
   const best = { ...a.best };
   for (const [m, v] of Object.entries(b.best ?? {})) best[m as Mode] = Math.max(best[m as Mode] ?? 0, v ?? 0);
   const later = (b.lastDaily ?? '') > a.lastDaily;
+  const levels: Record<string, number> = { ...(a.levels ?? {}) };
+  for (const [id, v] of Object.entries(b.levels ?? {})) {
+    if (LEVEL_IDS.includes(id) && typeof v === 'number') levels[id] = Math.min(3, Math.max(levels[id] ?? 0, Math.round(v)));
+  }
   return {
     hardUnlocked: a.hardUnlocked || !!b.hardUnlocked,
     badges: [...new Set([...a.badges, ...(b.badges ?? [])])],
@@ -127,6 +154,7 @@ export function merge(a: Progress, b: Partial<Progress>): Progress {
     streak: later ? b.streak ?? a.streak : Math.max(a.streak, a.lastDaily === b.lastDaily ? b.streak ?? 0 : 0),
     lastDaily: later ? b.lastDaily! : a.lastDaily,
     cosmetics: { ...a.cosmetics, ...(b.cosmetics ?? {}) },
+    levels,
   };
 }
 
@@ -155,10 +183,16 @@ export function recordFinish(entry: Omit<HistoryEntry, 'id'>, badges: string[]):
   const p = state.progress;
   const mode = entry.mode;
   const payout = entry.payout;
-  const unlocks = mode === 'medium' && payout >= HARD_UNLOCK_PAYOUT && !p.hardUnlocked;
+  const unlocks = mode === 'medium' && entry.kind !== 'campaign' && payout >= HARD_UNLOCK_PAYOUT && !p.hardUnlocked;
   const id = `${entry.date}-${entry.kind}-${mode}-${entry.seed.slice(-10)}-${Math.random().toString(36).slice(2, 8)}`;
   const daily = entry.kind === 'daily';
-  const next = merge({ ...p, games: p.games + 1, history: mergeHistory(p.history, [{ ...entry, id }]) }, { hardUnlocked: unlocks || p.hardUnlocked, badges, best: { [mode]: payout } });
+  // Campaign runs count for stars, not for the daily-mode best scores.
+  const campaign = entry.kind === 'campaign' && entry.level;
+  const next = merge({ ...p, games: p.games + 1, history: mergeHistory(p.history, [{ ...entry, id }]) }, {
+    hardUnlocked: unlocks || p.hardUnlocked, badges,
+    best: campaign ? {} : { [mode]: payout },
+    levels: campaign && entry.stars ? { [entry.level!]: entry.stars } : {},
+  });
   if (daily) {
     next.streak = streakAfter(p, entry.date);
     next.lastDaily = entry.date;

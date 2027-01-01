@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import {
-  CHALLENGES, ERAS, ERA_IDS, MODES, MODE_IDS, MOVES, PARAMS, PERSONA_LABEL, SECTORS, SECTOR_IDS, TRAITS, TRAIT_IDS, TRAIT_LABEL, type MoveId,
+  CHALLENGES, ERAS, ERA_IDS, LEVELS, MODES, MODE_IDS, MOVES, PARAMS, PERSONA_LABEL, SECTORS, SECTOR_IDS, TRAITS, TRAIT_IDS, TRAIT_LABEL, type MoveId,
 } from '../../engine';
 import { MOVE_HINTS } from '../components/Learn';
 import { Eyebrow, Frame } from '../components/ui';
@@ -32,7 +32,7 @@ const CARD_GROUPS: Array<{ name: string; ids: MoveId[] }> = [
 
 const TOC: Array<[string, string]> = [
   ['short', 'The short version'], ['month', 'A month'], ['cards', 'The cards'], ['events', 'Surprises'], ['team', 'Your team'],
-  ['growth', 'Keep growing'], ['money', 'Investors'], ['end', 'How it ends'], ['modes', 'Modes'], ['days', "Today's company"],
+  ['growth', 'Keep growing'], ['money', 'Investors'], ['end', 'How it ends'], ['modes', 'Modes'], ['campaign', 'Campaign'], ['days', "Today's company"],
   ['extras', 'Extras'], ['settings', 'Themes, sound, account'],
 ];
 
@@ -129,7 +129,15 @@ export function MechanicsScreen() {
 
       <Section id="modes" title="Modes">
         {MODE_IDS.map((m) => <p key={m}><b>{MODES[m].name} · {MODES[m].title}.</b> {MODES[m].blurb}</p>)}
-        <Tip>Start on Easy. Hard unlocks after a Medium game that pays you $1M or more.</Tip>
+        <Tip>Start on Easy. Hard unlocks after a Medium game that pays you $1M or more, or once you clear campaign level 5. Nightmare unlocks after $1M on Hard, or campaign level 7.</Tip>
+      </Section>
+
+      <Section id="campaign" title="Campaign">
+        <p>Ten levels, each with a fixed difficulty, market and length, one goal and two harder targets. Meet the goal for one star and each target for another. Clearing a level opens the next. Every try is a new company, so you learn the idea, not the answer.</p>
+        <ol className="grid gap-1">
+          {LEVELS.map((l) => <li key={l.id}><b>{l.n}. {l.name}</b> <span className="text-dim">({MODES[l.config.mode].name}, {l.months} months):</span> {l.goal.text}. {l.stars.map((x) => x.text).join(' · ')}.</li>)}
+        </ol>
+        <Tip>Campaign runs count for stars, not for your best daily scores.</Tip>
       </Section>
 
       <Section id="days" title="Today's company">

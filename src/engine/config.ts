@@ -1,8 +1,9 @@
 // Game modes and market eras. Eras are stylised scenarios inspired by
 // real periods, not historical data.
 import { cyrb128 } from './rng';
+import { LEVEL_IDS } from './level-ids';
 
-export type Mode = 'easy' | 'medium' | 'hard';
+export type Mode = 'easy' | 'medium' | 'hard' | 'brutal';
 export type Era = 'normal' | 'boom' | 'hikes' | 'crash';
 
 export interface GameConfig {
@@ -14,6 +15,8 @@ export interface GameConfig {
   sector?: Sector;
   /** A weekly crisis challenge id. */
   challenge?: string;
+  /** A campaign level id. Levels set their own length and goal. */
+  level?: string;
 }
 
 export const DEFAULT_CONFIG: GameConfig = { mode: 'medium', era: 'normal', rival: false };
@@ -31,6 +34,7 @@ export interface ModeDef {
   maxBurnMultiple: number; // every round also needs a burn multiple at or under this
   gateGAdd: number;
   explain: boolean; // the advisor explains every move card
+  churnMult?: number; // missing means 1
 }
 
 export const MODES: Record<Mode, ModeDef> = {
@@ -48,6 +52,11 @@ export const MODES: Record<Mode, ModeDef> = {
     name: 'Hard', title: 'Funding winter',
     blurb: '$400k, investors who want a path to profit, and shocks that hit without warning.',
     cash: 400_000, eventChance: 0.5, calmMonths: 0, shockChance: 0.15, vcChanceAdd: -0.1, valuationMult: 0.8, maxBurnMultiple: 2, gateGAdd: 0.05, explain: false,
+  },
+  brutal: {
+    name: 'Nightmare', title: 'Down round',
+    blurb: '$350k, shocks one month in five, customers who leave at the first excuse, and investors who only fund a path to profit.',
+    cash: 350_000, eventChance: 0.55, calmMonths: 0, shockChance: 0.2, vcChanceAdd: -0.15, valuationMult: 0.7, maxBurnMultiple: 1.5, gateGAdd: 0.08, explain: false, churnMult: 1.1,
   },
 };
 
@@ -91,7 +100,8 @@ export function isConfig(x: unknown): x is GameConfig {
   const c = x as Record<string, unknown>;
   return (MODE_IDS as string[]).includes(c.mode as string) && (ERA_IDS as string[]).includes(c.era as string) && typeof c.rival === 'boolean'
     && (c.sector === undefined || (SECTOR_IDS as string[]).includes(c.sector as string))
-    && (c.challenge === undefined || CHALLENGES.some((x) => x.id === c.challenge));
+    && (c.challenge === undefined || CHALLENGES.some((x) => x.id === c.challenge))
+    && (c.level === undefined || (typeof c.level === 'string' && LEVEL_IDS.includes(c.level)));
 }
 
 // ---------- Sectors and company traits ----------
